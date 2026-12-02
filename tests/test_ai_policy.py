@@ -25,6 +25,9 @@ STUB = ROOT / "CLAUDE.md"
 REPOSITORY_GUIDE = ROOT / "AGENTS.md"
 
 # The accepted broad-allow set (docs/ai-config.md, permission policy rationale).
+# The 1M-context models whose auto-compact window every host keeps on auto.
+AUTO_COMPACT_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
+                       "claude-fable-5-2", "claude-fable-5-1")
 EXPECTED_ALLOW = frozenset({
     "WebSearch",
     "mcp__plugin_everything-claude-code_github__search_code",
@@ -146,6 +149,13 @@ def claude_policy_problems(settings, expected_allow=EXPECTED_ALLOW):
             problems.append(f"autoMode.{key} must keep the literal $defaults")
     if settings.get("effortLevel") != "xhigh":
         problems.append("effortLevel must be xhigh")
+    model_settings = settings.get("modelSettings") or {}
+    problems.extend(f"modelSettings.{model}.autoCompactWindow must be auto"
+                    for model in AUTO_COMPACT_MODELS
+                    if (model_settings.get(model) or {}).get("autoCompactWindow") != "auto")
+    problems.extend(f"modelSettings.{model} may hold only autoCompactWindow"
+                    for model, entry in model_settings.items()
+                    if not isinstance(entry, dict) or set(entry) != {"autoCompactWindow"})
     hooks = settings.get("hooks") or {}
     problems.extend(f"hooks.{event} must be present and empty"
                     for event in CLEARED_HOOKS if hooks.get(event) != [])
@@ -298,6 +308,11 @@ class PolicyMutationTests(unittest.TestCase):
             "allow $defaults": lambda s: s["autoMode"]["allow"].remove("$defaults"),
             "soft_deny $defaults": lambda s: s["autoMode"]["soft_deny"].remove("$defaults"),
             "effortLevel": lambda s: s.__setitem__("effortLevel", "medium"),
+            "autoCompactWindow size": lambda s: s["modelSettings"]["claude-opus-5-5"]
+                .__setitem__("autoCompactWindow", 1000000),
+            "autoCompactWindow model missing": lambda s: s["modelSettings"].pop("claude-fable-5-2"),
+            "per-model effortLevel": lambda s: s["modelSettings"]["claude-sonnet-5-5"]
+                .__setitem__("effortLevel", "high"),
             "cleared hook missing": lambda s: s["hooks"].pop("SessionStart"),
             "cleared hook filled": lambda s: s["hooks"]["Stop"].append({"hooks": []}),
             "attribution": lambda s: s["attribution"].__setitem__("commit", "Generated with an agent"),

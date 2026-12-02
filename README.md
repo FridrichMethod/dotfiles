@@ -369,7 +369,8 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   Portable values win while credentials, host-only settings and runtime state
   stay local. Read [AI configuration](docs/ai-config.md) before policy edits.
 - &#x1F4BB; **Models stay local.** Claude model selection remains machine-local; its
-  effort, plugins and permissions are shared. The tracked Codex config sets
+  effort, plugins, permissions and the auto-compact window (`auto` for the
+  1M-context models) are shared. The tracked Codex config sets
   portable model and reasoning defaults and allows up to 12 concurrent threads
   per session, including the root agent. Host-local profiles are preserved.
 - &#x1F333; **Worktrees.** Both global guides place persistent agent worktrees in the

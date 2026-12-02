@@ -107,6 +107,8 @@ class ClaudeSettingsTests(unittest.TestCase):
             "runtimeOnly": {"keep": True},
             "autoMode": {"classifyAllShell": False, "environment": ["machine-only context"]},
             "effortLevel": "medium",
+            "modelSettings": {"claude-opus-5-5": {"effortLevel": "high", "autoCompactWindow": 1000000},
+                              "machine-local-model": {"effortLevel": "low"}},
             "statusLine": {"type": "command", "command": "old-status-line"},
             "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "npx old-guard"}]}],
                       "SessionStart": copied, "Stop": copied, "SessionEnd": copied, "PostToolUse": []},
@@ -124,6 +126,13 @@ class ClaudeSettingsTests(unittest.TestCase):
             self.assertIs(rendered["autoMode"]["classifyAllShell"], True)
             self.assertEqual(rendered["autoMode"]["environment"], ["machine-only context"])
             self.assertEqual(rendered["effortLevel"], portable["effortLevel"])
+            # Per-model effort stays local; the portable auto-compact window wins.
+            self.assertEqual(rendered["modelSettings"]["claude-opus-5-5"],
+                             {"effortLevel": "high", "autoCompactWindow": "auto"})
+            self.assertEqual(rendered["modelSettings"]["machine-local-model"], {"effortLevel": "low"})
+            for model, entry in portable["modelSettings"].items():
+                self.assertEqual(rendered["modelSettings"][model]["autoCompactWindow"],
+                                 entry["autoCompactWindow"], model)
             self.assertEqual(rendered["statusLine"], portable["statusLine"])
             for event in ("PreToolUse", "Notification"):
                 self.assertEqual(rendered["hooks"][event], portable["hooks"][event], event)

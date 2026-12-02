@@ -16,6 +16,18 @@ and unknown live fields survive. Portable model is forbidden; allow/ask are
 required string arrays and deny is a string array when present. Removing a
 portable key does not delete a live-only key.
 
+The portable `modelSettings` keeps the auto-compact window on `"auto"` (the
+window Claude Code tunes for each model, near 400k tokens for these) for each
+current 1M-context model: Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 and
+Fable 5.1, keyed by canonical model name. `/autocompact` saves a size
+under the same per-model key in `~/.claude/settings.json`, so the next login
+update stops at that file until it is [reconciled](#reconciling-an-owned-key).
+The merge leaves each host's per-model `effortLevel` beside it. A model left
+out falls back to the host's own choice, which is `"auto"` unless set there;
+add a new 1M-context model when it ships. Whether a host has answered the
+auto-compact notice is host state outside `settings.json`, so each host may
+show that notice once.
+
 The JSON parser is builtin `jq "fromjson"` on raw text. Its `json.Number`
 values pass unchanged through object merge and serialization, retaining large
 integers, long decimal fractions, signed zero and extreme exponents. Do not
