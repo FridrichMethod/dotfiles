@@ -21,7 +21,6 @@ POLICY = (
     (("approvals_reviewer",), "string"),
     (("project_doc_fallback_filenames",), "string-array"),
     (("features", "network_proxy"), "bool"),
-    (("features", "multi_agent"), "bool"),
     (("features", "memories"), "bool"),
     (("features", "multi_agent_v2", "max_concurrent_threads_per_session"), "positive-integer"),
     (("permissions", "workspace-net", "description"), "string"),
@@ -79,7 +78,7 @@ class CodexPolicyMetadataTests(unittest.TestCase):
             "owned": [{"path": list(path), "type": kind} for path, kind in POLICY],
         }}
         self.assertEqual(json.loads(MANIFEST.read_text(encoding="utf-8")), expected)
-        self.assertEqual(len(POLICY), 20)
+        self.assertEqual(len(POLICY), 19)
 
     def test_portable_leaves_are_exactly_the_owned_paths_with_their_types(self):
         # An unowned portable key would never deploy (unknown portable fields
@@ -251,7 +250,7 @@ local_model = 4
 
     def test_owned_type_changes_are_not_formatting_noops(self):
         cases = (policy_text({("model",): 1}),
-                 policy_text({("features", "multi_agent"): 1}),
+                 policy_text({("features", "memories"): 1}),
                  policy_text({THREAD_CAP: float(at_path(tomllib.loads(PORTABLE.read_text()), THREAD_CAP))}))
         for live in cases:
             with self.subTest(live=live), SourceFixture(HOST) as fixture:

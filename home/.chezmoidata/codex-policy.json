@@ -59,13 +59,6 @@
       {
         "path": [
           "features",
-          "multi_agent"
-        ],
-        "type": "bool"
-      },
-      {
-        "path": [
-          "features",
           "memories"
         ],
         "type": "bool"

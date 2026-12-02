@@ -9,7 +9,6 @@ project_doc_fallback_filenames = ["CLAUDE.md"]
 
 [features]
 network_proxy = true
-multi_agent = true
 memories = true
 
 [features.multi_agent_v2]

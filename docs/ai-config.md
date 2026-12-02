@@ -104,7 +104,7 @@ Codex ownership and required types live in
 | TOML path | Owned required keys |
 | --- | --- |
 | Top level | `model`, `model_reasoning_effort`, `plan_mode_reasoning_effort`, `personality`, `default_permissions`, `approval_policy`, `approvals_reviewer`, `project_doc_fallback_filenames` |
-| `features` | `network_proxy`, `multi_agent`, `memories` |
+| `features` | `network_proxy`, `memories` |
 | `features.multi_agent_v2` | `max_concurrent_threads_per_session` (positive integer) |
 | `permissions.workspace-net` | `description`, `extends` |
 | `permissions.workspace-net.network` | `enabled`, `allow_local_binding` |
@@ -131,7 +131,10 @@ Codex TUI warns that the concurrent subagents can increase usage quickly. The
 feature flag itself stays local and belongs inside this table as `enabled`;
 the bare boolean form `features.multi_agent_v2 = true` makes an owned ancestor
 a non-table, so the template refuses it and leaves the target unchanged until
-the flag moves into the table.
+the flag moves into the table. The deprecated `features.multi_agent` flag is
+not owned: it only controls the V1 fallback for models that select no subagent
+version, its default is already on, and Codex logs a deprecation error while
+the key is set, so delete any live copy instead of setting it.
 
 Portable values replace these paths only; other live keys and tables are
 retained, with the serialization described above. Unknown portable keys
