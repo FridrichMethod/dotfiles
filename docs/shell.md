@@ -179,6 +179,22 @@ Hyper_L for the fcitx5 language trigger and frees Super+Space for cycling input
 methods. It uses /usr/bin/gsettings because the Linuxbrew command lacks GNOME's
 dconf backend. Settings apply at X login, not by appending to a shell rc.
 
+## btop
+
+On lab-ubuntu the source owns two options of `~/.config/btop/btop.conf`,
+listed in `home/.policy/btop.conf` in btop's own `key = value` form: the
+color theme, by name because a path into a versioned install prefix stops
+resolving at the next upgrade, and per-core process CPU usage. btop rewrites
+the whole file when a setting changes in its interface and after an upgrade,
+with its version in the first line, so a modify template
+(`home/dot_config/btop/modify_btop.conf`) sets only the owned options,
+appends one that is missing and keeps every other line as btop wrote it. A
+missing or blank file becomes the policy itself, which btop completes on its
+next run. Changing an owned option inside btop (its theme menu stores a path)
+is destination drift at which the next login update stops until it is
+reconciled; every other setting changes freely. A malformed policy line fails
+the apply and leaves the file as it is.
+
 ## tmux
 
 The shared config requires tmux 3.4+ and keeps its `Ctrl-b` prefix, mouse support, 100000 lines

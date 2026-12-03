@@ -1,4 +1,4 @@
-"""Black-box evidence for the JSON/TOML modify templates."""
+"""Black-box evidence for the JSON/TOML modify templates and the btop one."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import shutil
 import tomllib
 import unittest
 
+from chezmoi_source_support import ROOT, SourceFixture
 from chezmoi_support import ChezmoiFixture
 
 
@@ -187,6 +188,116 @@ class ModifyTemplateTests(unittest.TestCase):
             result = fixture.run("execute-template", '{{ dict "a" "discarded" | setValueAtPath (list "a" "b") true | toJson }}')
             self.assert_success(result)
             self.assertEqual(json.loads(result.stdout), {"a": {"b": True}})
+
+
+BTOP_POLICY = ROOT / "home/.policy/btop.conf"
+# The shape btop writes: a version header, a comment above each option, and
+# options the source does not own.
+BTOP_LIVE = (
+    "#? Config file for btop v.1.2.3\n"
+    "\n"
+    '#* Name of a btop++/bpytop/bashtop formatted ".theme" file, "Default" and "TTY" for builtin themes.\n'
+    'color_theme = "/opt/btop/1.2.3/share/btop/themes/gruvbox_dark.theme"\n'
+    "\n"
+    "#* Update time in milliseconds, recommended 2000 ms or above for better sample times for graphs.\n"
+    "update_ms = 1500\n"
+    "\n"
+    "#* If process cpu usage should be of the core it's running on or usage of the total available cpu power.\n"
+    "proc_per_core = false\n"
+    "\n"
+    '#* color_theme = "a comment that only looks like the option"\n'
+    'shown_boxes = "mem net proc cpu"\n'
+)
+
+
+class BtopModifyTests(unittest.TestCase):
+    """The real source: btop keeps its file, the policy keeps its options.
+
+    The role runs with explicit OS data, as the supplemental role
+    rendering does, so every CI system exercises the template.
+    """
+
+    def policy_lines(self):
+        return BTOP_POLICY.read_text(encoding="ascii").splitlines()
+
+    def apply(self, fixture, target):
+        result = fixture.run("apply", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def target(self, fixture, initial):
+        target = fixture.destination / ".config/btop/btop.conf"
+        target.parent.mkdir(parents=True)
+        if initial is not None:
+            target.write_bytes(initial.encode("ascii"))
+        return target
+
+    def test_policy_is_btop_syntax_with_unique_keys(self):
+        lines = self.policy_lines()
+        self.assertTrue(lines)
+        self.assertTrue(BTOP_POLICY.read_bytes().endswith(b"\n"))
+        keys = []
+        for line in lines:
+            with self.subTest(line=line):
+                self.assertRegex(line, r"^[a-z][a-z0-9_]* = \S(.*\S)?$")
+                keys.append(line.split(" = ", 1)[0])
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_only_owned_keys_change_and_the_result_converges(self):
+        with SourceFixture("lab-ubuntu", os_override="linux") as fixture:
+            target = self.target(fixture, BTOP_LIVE)
+            self.apply(fixture, target)
+            policy = {line.split(" = ", 1)[0]: line for line in self.policy_lines()}
+            self.assertIn("color_theme", policy)
+            self.assertIn("proc_per_core", policy)
+            self.assertNotIn("update_ms", policy)
+            expected = [policy.get(line.split(" = ", 1)[0], line) for line in BTOP_LIVE.splitlines()]
+            self.assertEqual(target.read_text(encoding="ascii").splitlines(), expected)
+            self.assertNotEqual(expected, BTOP_LIVE.splitlines())
+            applied = target.read_bytes()
+            self.assertTrue(applied.endswith(b"\n"))
+            self.apply(fixture, target)
+            self.assertEqual(target.read_bytes(), applied)
+            diff = fixture.run("diff", str(target))
+            self.assertEqual(diff.returncode, 0, diff.stderr)
+            self.assertEqual(diff.stdout, "")
+
+    def test_missing_and_blank_targets_become_the_policy(self):
+        for initial in (None, "", " \n\t\n"):
+            with self.subTest(initial=initial), SourceFixture("lab-ubuntu", os_override="linux") as fixture:
+                target = self.target(fixture, initial)
+                self.apply(fixture, target)
+                self.assertEqual(target.read_bytes(), BTOP_POLICY.read_bytes())
+
+    def test_absent_key_is_appended_and_loose_spelling_is_replaced(self):
+        live = '#? Config file for btop v.1.2.3\n\t color_theme="Default"\nupdate_ms = 1500'
+        with SourceFixture("lab-ubuntu", os_override="linux") as fixture:
+            target = self.target(fixture, live)
+            self.apply(fixture, target)
+            lines = self.policy_lines()
+            theme = next(line for line in lines if line.startswith("color_theme = "))
+            appended = [line for line in lines if line != theme]
+            self.assertEqual(target.read_text(encoding="ascii").splitlines(),
+                             ["#? Config file for btop v.1.2.3", theme, "update_ms = 1500", *appended])
+            applied = target.read_bytes()
+            self.apply(fixture, target)
+            self.assertEqual(target.read_bytes(), applied)
+
+    def test_longer_option_names_are_not_the_owned_key(self):
+        live = "".join(line + "\n" for line in self.policy_lines()) + 'color_theme_extra = "keep"\nmy_proc_per_core = keep\n'
+        with SourceFixture("lab-ubuntu", os_override="linux") as fixture:
+            target = self.target(fixture, live)
+            self.apply(fixture, target)
+            self.assertEqual(target.read_text(encoding="ascii"), live)
+
+    def test_malformed_policy_refuses_and_keeps_the_target(self):
+        for policy in ("color_theme: tokyo-night\n", 'color_theme = "a"\ncolor_theme = "b"\n', "# note\n", "\n"):
+            with self.subTest(policy=policy), SourceFixture("lab-ubuntu", os_override="linux") as fixture:
+                (fixture.source / "home/.policy/btop.conf").write_text(policy, encoding="ascii")
+                target = self.target(fixture, BTOP_LIVE)
+                result = fixture.run("apply", str(target))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("btop policy", result.stderr)
+                self.assertEqual(target.read_text(encoding="ascii"), BTOP_LIVE)
 
 
 if __name__ == "__main__":

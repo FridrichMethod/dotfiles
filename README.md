@@ -88,7 +88,7 @@ update.
 | Role | Machine | Notes |
 | --- | --- | --- |
 | `mac` | &#x1F34E; macOS | Homebrew |
-| `lab-ubuntu` | &#x1F52C; Ubuntu desktop | Adds fcitx5 input and X session settings |
+| `lab-ubuntu` | &#x1F52C; Ubuntu desktop | Adds fcitx5 input, X session settings and the owned btop options |
 | `wsl-ubuntu` | &#x1F427; Ubuntu on WSL | Its own clone, separate from `win`'s |
 | `sherlock` | &#x1F332; Stanford Sherlock login node | Ships the `tmux-256color` terminfo entry |
 | `marlowe` | &#x26A1; Stanford Marlowe login node | Start tmux from an interactive login shell |
@@ -223,7 +223,7 @@ flowchart LR
     shared["home/<br/>shared files"] --> apply{{"chezmoi apply<br/>--exclude=dirs"}}
     roles["home/.hosts/ROLE/<br/>role variants"] --> apply
     ignore["home/.chezmoiignore<br/>targets of each role"] --> apply
-    policy["home/.policy/<br/>Claude + Codex policy"] --> apply
+    policy["home/.policy/<br/>portable policy"] --> apply
     apply --> files["$HOME<br/>regular files"]
     apply --> live["settings.json + config.toml<br/>merged, local state kept"]
 
@@ -466,7 +466,7 @@ usage error any other call gets.
 | `tests/run.*` | Developer test runners called by `dotfiles dev test` |
 | [home](home/) | chezmoi source (`.chezmoiroot`): one file per target under its chezmoi source name (`dot_`, `executable_`, `private_`, `empty_`) |
 | `home/.hosts/<role>/` | Role variants of `~/.config/{sh,bash,zsh}` rc files, `~/.gitconfig_local` and `~/.ssh/config.d/legacy.conf`, read raw by one-line role-keyed templates |
-| `home/.policy/` | Portable Claude and Codex policy, read raw by the two modify templates |
+| `home/.policy/` | Portable Claude and Codex policy and the owned btop options, read raw by the modify templates |
 | `home/.chezmoiignore` | The targets of each role: `generic`, `mac`, `wsl-ubuntu`, `lab-ubuntu`, `sherlock`, `marlowe`, `win` |
 
 chezmoi never deploys a source dot-directory, so `.hosts/` and `.policy/` stay

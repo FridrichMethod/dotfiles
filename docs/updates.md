@@ -130,7 +130,7 @@ protected ACL instead of relying on inheritance.
 
 Deployed files are regular files: an edit of one does not reach Git. Edit
 the source instead (ordinary files under `home/`, role variants under
-`home/.hosts/<role>/`, portable AI policy under `home/.policy/`), commit,
+`home/.hosts/<role>/`, portable policy under `home/.policy/`), commit,
 land it through CI ([AGENTS.md](../AGENTS.md#workflows-and-checks)), and
 every home receives it at its next login. `chezmoi edit` of a role-variant
 target opens its one-line template, so edit the `.hosts` file instead. To

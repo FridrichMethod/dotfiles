@@ -37,6 +37,7 @@ ROLE_TEMPLATES = {
 POLICY_INCLUDES = {
     "home/dot_claude/modify_private_settings.json": 'include ".policy/claude-settings.json"',
     "home/dot_codex/modify_private_config.toml": 'include ".policy/codex-config.toml"',
+    "home/dot_config/btop/modify_btop.conf": 'include ".policy/btop.conf"',
 }
 RAW_ASSETS = {
     "home/dot_codex/pets/tom/spritesheet.webp": "78179015093038c8d83542c18c1c976932ee6da06ca42b9b231e008e84b2019c",

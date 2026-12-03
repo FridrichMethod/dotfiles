@@ -87,6 +87,7 @@ wsl.conf
 .config/zsh
 {{ end }}
 {{ if ne .host "lab-ubuntu" }}
+.config/btop
 .config/fcitx5
 .xprofile
 {{ end }}
