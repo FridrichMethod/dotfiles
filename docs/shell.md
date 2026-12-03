@@ -181,19 +181,22 @@ dconf backend. Settings apply at X login, not by appending to a shell rc.
 
 ## btop
 
-On lab-ubuntu the source owns two options of `~/.config/btop/btop.conf`,
-listed in `home/.policy/btop.conf` in btop's own `key = value` form: the
-color theme, by name because a path into a versioned install prefix stops
-resolving at the next upgrade, and per-core process CPU usage. btop rewrites
-the whole file when a setting changes in its interface and after an upgrade,
-with its version in the first line, so a modify template
-(`home/dot_config/btop/modify_btop.conf`) sets only the owned options,
-appends one that is missing and keeps every other line as btop wrote it. A
-missing or blank file becomes the policy itself, which btop completes on its
-next run. Changing an owned option inside btop (its theme menu stores a path)
-is destination drift at which the next login update stops until it is
-reconciled; every other setting changes freely. A malformed policy line fails
-the apply and leaves the file as it is.
+On every Unix role the source owns two options of
+`~/.config/btop/btop.conf`, listed in `home/.policy/btop.conf` in btop's own
+`key = value` form: the color theme, by name because a path into a versioned
+install prefix stops resolving at the next upgrade, and per-core process CPU
+usage. btop rewrites the whole file when a setting changes in its interface
+and after an upgrade, with its version in the first line, so a modify
+template (`home/dot_config/btop/modify_btop.conf`) sets only the owned
+options, appends one that is missing and keeps every other line as btop
+wrote it. btop before 1.4 writes booleans as `True` and `False` and reads
+both spellings, so an owned boolean keeps the capitalization of the live
+line and the file settles under either release. A missing or blank file
+becomes the policy itself, which btop completes on its next run; a home
+without btop keeps those two lines. Changing an owned option inside btop
+(its theme menu stores a path) is destination drift at which the next login
+update stops until it is reconciled; every other setting changes freely. A
+malformed policy line fails the apply and leaves the file as it is.
 
 ## tmux
 

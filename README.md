@@ -88,7 +88,7 @@ update.
 | Role | Machine | Notes |
 | --- | --- | --- |
 | `mac` | &#x1F34E; macOS | Homebrew |
-| `lab-ubuntu` | &#x1F52C; Ubuntu desktop | Adds fcitx5 input, X session settings and the owned btop options |
+| `lab-ubuntu` | &#x1F52C; Ubuntu desktop | Adds fcitx5 input and X session settings |
 | `wsl-ubuntu` | &#x1F427; Ubuntu on WSL | Its own clone, separate from `win`'s |
 | `sherlock` | &#x1F332; Stanford Sherlock login node | Ships the `tmux-256color` terminfo entry |
 | `marlowe` | &#x26A1; Stanford Marlowe login node | Start tmux from an interactive login shell |

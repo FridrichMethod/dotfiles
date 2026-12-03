@@ -235,6 +235,7 @@ class BtopModifyTests(unittest.TestCase):
         lines = self.policy_lines()
         self.assertTrue(lines)
         self.assertTrue(BTOP_POLICY.read_bytes().endswith(b"\n"))
+        self.assertNotIn(b"\r", BTOP_POLICY.read_bytes())
         keys = []
         for line in lines:
             with self.subTest(line=line):
@@ -281,6 +282,36 @@ class BtopModifyTests(unittest.TestCase):
             applied = target.read_bytes()
             self.apply(fixture, target)
             self.assertEqual(target.read_bytes(), applied)
+
+    def test_owned_boolean_keeps_the_capitalization_of_the_live_line(self):
+        policy = 'proc_per_core = true\nproc_tree = false\ncolor_theme = "True"\nupdate_ms = 2000\n'
+        header = "#? Config file for btop v. 1.3.0"
+        cases = {
+            "capitalized": (
+                ["proc_per_core = False", "proc_tree=False \t", 'color_theme = "Default"', "update_ms = 1500", "vim_keys = True"],
+                ["proc_per_core = True", "proc_tree = False", 'color_theme = "True"', "update_ms = 2000", "vim_keys = True"],
+            ),
+            "lowercase": (
+                ["proc_per_core = false", "proc_tree = true", 'color_theme = "False"', "update_ms = 2000", "vim_keys = True"],
+                ["proc_per_core = true", "proc_tree = false", 'color_theme = "True"', "update_ms = 2000", "vim_keys = True"],
+            ),
+            "other spelling": (
+                ["proc_per_core = TRUE", "proc_tree = 0", 'color_theme = "True"', "update_ms = 2000"],
+                ["proc_per_core = true", "proc_tree = false", 'color_theme = "True"', "update_ms = 2000"],
+            ),
+        }
+        for name, (live, expected) in cases.items():
+            with self.subTest(name), SourceFixture("lab-ubuntu", os_override="linux") as fixture:
+                (fixture.source / "home/.policy/btop.conf").write_bytes(policy.encode("ascii"))
+                target = self.target(fixture, "".join(line + "\n" for line in [header, *live]))
+                self.apply(fixture, target)
+                self.assertEqual(target.read_text(encoding="ascii").splitlines(), [header, *expected])
+                applied = target.read_bytes()
+                self.apply(fixture, target)
+                self.assertEqual(target.read_bytes(), applied)
+                diff = fixture.run("diff", str(target))
+                self.assertEqual(diff.returncode, 0, diff.stderr)
+                self.assertEqual(diff.stdout, "")
 
     def test_longer_option_names_are_not_the_owned_key(self):
         live = "".join(line + "\n" for line in self.policy_lines()) + 'color_theme_extra = "keep"\nmy_proc_per_core = keep\n'

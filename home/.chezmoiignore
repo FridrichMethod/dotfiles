@@ -64,6 +64,7 @@
 .local/bin/dotfiles
 .local/bin/my-fzf-preview.sh
 .config/aria2
+.config/btop
 .config/bash
 .config/sh
 .config/zsh
@@ -87,7 +88,6 @@ wsl.conf
 .config/zsh
 {{ end }}
 {{ if ne .host "lab-ubuntu" }}
-.config/btop
 .config/fcitx5
 .xprofile
 {{ end }}
