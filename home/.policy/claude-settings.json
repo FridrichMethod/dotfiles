@@ -165,7 +165,7 @@
   "skipAutoPermissionPrompt": true,
   "showClearContextOnPlanAccept": true,
   "showThinkingSummaries": true,
-  "cleanupPeriodDays": 365,
+  "cleanupPeriodDays": 90,
   "autoContinueAtUsageLimit": true,
   "askUserQuestionTimeout": "10m",
   "switchModelsOnFlag": true,
