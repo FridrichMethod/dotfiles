@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('os').homedir()+'/.claude/coding-agent-kit/prune-codex-sessions.cjs';if(require('fs').existsSync(f))require(f).main({days:90})\"",
+            "async": true,
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}

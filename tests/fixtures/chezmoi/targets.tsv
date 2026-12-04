@@ -11,6 +11,7 @@ target	hosts	source	mode	shell
 .claude/settings.json	all	home/.policy/claude-settings.json	private	-
 .codex/AGENTS.md	all	home/dot_codex/AGENTS.md	regular	-
 .codex/config.toml	all	home/.policy/codex-config.toml	private	-
+.codex/hooks.json	unix	home/dot_codex/hooks.json	regular	-
 .codex/pets/tom/pet.json	all	home/dot_codex/pets/tom/pet.json	regular	-
 .codex/pets/tom/spritesheet.webp	all	home/dot_codex/pets/tom/spritesheet.webp	regular	-
 .codex/rules/portable.rules	all	home/dot_codex/rules/portable.rules	regular	-

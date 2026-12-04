@@ -155,6 +155,27 @@ are not silently deployed as shared policy.
 Codex hooks are host runtime state; the modify template leaves them in place
 like any other unowned field.
 
+## Transcript retention
+
+Claude Code and Codex keep local transcripts for 90 days after their last
+change. Claude Code does this natively: the portable `cleanupPeriodDays` is
+90, and Claude Code deletes older transcripts when it starts. Codex has no
+retention setting, so on Unix roles dotfiles deploys `~/.codex/hooks.json`
+(`home/dot_codex/hooks.json`, a plain owned file) with one async
+`SessionStart` hook that runs the coding-agent-kit helper
+`prune-codex-sessions.cjs` with `days: 90`. At most once a day, in the
+background, the helper runs `codex delete --force` for each session whose
+rollout is older than that; the helper's
+[documentation](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/helpers.md#codex-session-cleanup)
+covers its state, log and limits. The hook command does nothing until the kit
+installs the helper (channel 0.10 or newer).
+
+Codex runs the hook only once it is trusted: the first session on each host
+after deployment shows "Hooks need review", and "Trust all" records the
+hook's hash under `[hooks.state]` in the live `~/.codex/config.toml`, which
+the modify template leaves in place. A changed hook command needs another
+review. Keep both retention values equal when changing one.
+
 Codex rules deploy as an opaque, authoritative ordinary file: the plain source
 `home/dot_codex/rules/portable.rules`; siblings such as `default.rules` are untouched.
 

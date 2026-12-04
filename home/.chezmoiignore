@@ -72,6 +72,7 @@
 .config/tmux
 .config/coding-agent-kit
 .config/nvim
+.codex/hooks.json
 {{ end }}
 {{ if ne .host "win" }}
 .local/bin/dotfiles.ps1
