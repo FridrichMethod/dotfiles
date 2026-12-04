@@ -20,6 +20,10 @@
       "Bash(ssh *)",
       "Bash(scp *)",
       "Bash(rsync *)",
+      "Bash(shk *)",
+      "Bash(.venv/bin/shk *)",
+      "Bash(./.venv/bin/shk *)",
+      "Bash(python -m sherlock_kit *)",
       "Bash(tee *)",
       "Bash(source *)",
       "Bash(. *)",
@@ -48,7 +52,10 @@
       "Bash(rm -fr ~)"
     ],
     "ask": [
-      "Bash(sudo *)"
+      "Bash(sudo *)",
+      "Bash(ssh *sherlock-plain*)",
+      "Bash(ssh *marlowe-plain*)",
+      "Bash(ssh *sherlock-dtn*)"
     ]
   },
   "attribution": {

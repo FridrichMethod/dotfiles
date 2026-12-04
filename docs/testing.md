@@ -499,7 +499,10 @@ standard library only, against the portable sources: the exact Claude allow
 set and the `ask`/`deny` tiers AGENTS.md fixes, `defaultMode` `auto`,
 `autoMode.classifyAllShell` and the literal `$defaults`, `effortLevel`, the
 cleared plugin hooks, empty attribution, both agents-md plugin IDs and no
-portable `model`; prompt-only portable Codex rules without host paths or
+portable `model`; the tier (deny, ask, allow or none) that the documented
+Bash rule matcher gives each example command, so raw `ssh` to a cluster alias
+asks while `shk`, scp, rsync and ssh to other hosts stay allowed;
+prompt-only portable Codex rules without host paths or
 routine commands and with every guardrail; global `CLAUDE.md` and `AGENTS.md`
 that differ only in the destructive-action bullets and share one version-free
 Stanford Sherlock section; and the root `CLAUDE.md` stub. A mutation case per

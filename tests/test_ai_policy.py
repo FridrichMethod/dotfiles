@@ -47,6 +47,10 @@ EXPECTED_ALLOW = frozenset({
     "Bash(ssh *)",
     "Bash(scp *)",
     "Bash(rsync *)",
+    "Bash(shk *)",
+    "Bash(.venv/bin/shk *)",
+    "Bash(./.venv/bin/shk *)",
+    "Bash(python -m sherlock_kit *)",
     "Bash(tee *)",
     "Bash(source *)",
     "Bash(. *)",
@@ -65,10 +69,15 @@ EXPECTED_ALLOW = frozenset({
     "Bash(gh issue create *)",
     "Bash(gh release create *)",
 })
-# AGENTS.md "Preserve Claude permission tiers": ask holds only sudo; deny holds
-# sudo pip/pip3, sudo rm and the exact root and home rm patterns, never with a
-# trailing wildcard.
-EXPECTED_ASK = ["Bash(sudo *)"]
+# AGENTS.md "Preserve Claude permission tiers": ask holds sudo and raw ssh to the
+# Stanford cluster aliases; deny holds sudo pip/pip3, sudo rm and the exact root
+# and home rm patterns, never with a trailing wildcard.
+EXPECTED_ASK = [
+    "Bash(sudo *)",
+    "Bash(ssh *sherlock-plain*)",
+    "Bash(ssh *marlowe-plain*)",
+    "Bash(ssh *sherlock-dtn*)",
+]
 EXPECTED_DENY = [
     "Bash(sudo pip:*)",
     "Bash(sudo pip3:*)",
@@ -104,6 +113,7 @@ ROUTINE_COMMANDS = (
     "git push origin main",
     "curl -LsS https://example.com",
     "ssh lab-ubuntu hostname",
+    "shk status --all",
     "npx prettier --check .",
     "pip install package",
     "gh pr create --fill",
@@ -120,7 +130,48 @@ REVIEWED_COMMANDS = (
     "dd if=image.raw of=device.img",
     "mkfs /dev/example",
     "sudo apt-get update",
+    "ssh sherlock-plain hostname",
+    "ssh marlowe-plain hostname",
+    "ssh sherlock-dtn hostname",
+    "ssh -oBatchMode=yes -oProxyCommand=false sherlock-plain cat /etc/agents/AGENTS.md",
 )
+
+# Commands and the tier the portable Claude arrays must give them. Agents reach
+# the cluster login nodes through sherlock-kit (shk exec); raw ssh to a cluster
+# alias asks a person, with or without options before the host, while ssh to
+# other hosts, scp and rsync stay allowed. None is no rule: auto mode classifies.
+CLAUDE_DECISIONS = {
+    "ask": (
+        "ssh sherlock-plain hostname",
+        "ssh -oBatchMode=yes -oProxyCommand=false sherlock-plain cat /etc/agents/AGENTS.md",
+        "ssh -o BatchMode=yes marlowe-plain squeue --me",
+        "ssh marlowe-plain",
+        "ssh user@sherlock-dtn ls",
+        "ssh -O check sherlock-dtn",
+        "sudo apt-get update",
+    ),
+    "allow": (
+        "ssh lab-ubuntu hostname",
+        "ssh -oBatchMode=yes mac uptime",
+        "scp results.csv sherlock-dtn:scratch/",
+        "rsync -a data/ sherlock-dtn:scratch/data/",
+        "shk",
+        "shk exec -- cat /etc/agents/AGENTS.md",
+        "shk --site marlowe submit --task demo --dry-run",
+        ".venv/bin/shk doctor",
+        "./.venv/bin/shk status --all",
+        "python -m sherlock_kit status --all",
+    ),
+    "deny": (
+        "sudo rm -rf build",
+        "rm -rf /",
+    ),
+    None: (
+        "uv run shk doctor",
+        "sshfs sherlock-plain: mnt",
+        "rm -rf build",
+    ),
+}
 
 
 def read_text(path):
@@ -134,7 +185,7 @@ def claude_policy_problems(settings, expected_allow=EXPECTED_ALLOW):
     if len(allow) != len(set(allow)) or set(allow) != expected_allow:
         problems.append("permissions.allow differs from the reviewed broad-allow set")
     if permissions.get("ask") != EXPECTED_ASK:
-        problems.append("permissions.ask must hold only Bash(sudo *)")
+        problems.append("permissions.ask must be exactly sudo and raw ssh to the cluster aliases")
     if permissions.get("deny") != EXPECTED_DENY:
         problems.append("permissions.deny must be exactly the reviewed sudo and root/home rm rules")
     problems.extend(f"permissions.allow names {fragment!r} in {rule!r}"
@@ -167,6 +218,39 @@ def claude_policy_problems(settings, expected_allow=EXPECTED_ALLOW):
     if "model" in settings:
         problems.append("portable settings must not declare model")
     return problems
+
+
+def bash_rule_matches(rule, command):
+    """Claude Code's documented Bash rule matching (code.claude.com/docs/en/permissions).
+
+    A `*` matches any text, spaces included; a trailing ` *` (or `:*`) that is the
+    rule's only wildcard also matches the bare command. Compound-command splitting
+    and wrapper stripping happen before this and are out of scope here.
+    """
+    if not (rule.startswith("Bash(") and rule.endswith(")")):
+        return False
+    pattern = rule[len("Bash("):-1]
+    if pattern.endswith(":*"):
+        pattern = pattern[:-2] + " *"
+    if pattern.endswith(" *") and pattern.count("*") == 1:
+        regex = re.escape(pattern[:-2]) + "(?: .*)?"
+    else:
+        regex = ".*".join(re.escape(part) for part in pattern.split("*"))
+    return re.fullmatch(regex, command, re.DOTALL) is not None
+
+
+def claude_decision(permissions, command):
+    """Deny, then ask, then allow: the first tier with a matching rule decides."""
+    for tier in ("deny", "ask", "allow"):
+        if any(bash_rule_matches(rule, command) for rule in permissions.get(tier) or ()):
+            return tier
+    return None
+
+
+def claude_decision_problems(permissions):
+    return [f"{command!r} resolves to {claude_decision(permissions, command)}, not {expected}"
+            for expected, commands in CLAUDE_DECISIONS.items() for command in commands
+            if claude_decision(permissions, command) != expected]
 
 
 def codex_rules_problems(text):
@@ -274,6 +358,31 @@ class PortablePolicyTests(unittest.TestCase):
     def test_claude_settings_hold_the_reviewed_policy(self):
         self.assertEqual(claude_policy_problems(json.loads(read_text(CLAUDE_SETTINGS))), [])
 
+    def test_claude_rules_give_each_example_its_tier(self):
+        permissions = json.loads(read_text(CLAUDE_SETTINGS))["permissions"]
+        self.assertEqual(claude_decision_problems(permissions), [])
+
+    def test_bash_rule_matcher_follows_the_documented_examples(self):
+        # The wildcard table of code.claude.com/docs/en/permissions.
+        documented = {
+            "Bash(npm run build)": (("npm run build",), ("npm run build --watch",)),
+            "Bash(npm run *)": (("npm run build", "npm run test --watch", "npm run"), ("npm install",)),
+            "Bash(git log * main)": (("git log --oneline main", "git log -5 main"), ("git log main", "git push origin main")),
+            "Bash(git * main)": (("git merge main", "git push origin main"), ("git log",)),
+            "Bash(* --version)": (("node --version",), ("node -v",)),
+            "Bash(ls *)": (("ls -la", "ls"), ("lsof",)),
+            "Bash(ls*)": (("ls -la", "lsof"), ()),
+            "Bash(* --help *)": (("npm --help x",), ("npm --help",)),
+            "Bash(ls:*)": (("ls -la", "ls"), ("lsof",)),
+        }
+        for rule, (matches, misses) in documented.items():
+            for command in matches:
+                with self.subTest(rule=rule, command=command):
+                    self.assertTrue(bash_rule_matches(rule, command))
+            for command in misses:
+                with self.subTest(rule=rule, command=command):
+                    self.assertFalse(bash_rule_matches(rule, command))
+
     def test_codex_rules_are_prompt_only_portable_guardrails(self):
         self.assertEqual(codex_rules_problems(read_text(CODEX_RULES)), [])
 
@@ -334,6 +443,22 @@ class PolicyMutationTests(unittest.TestCase):
                 self.assert_rejected(claude_policy_problems(
                     mutated, expected_allow=frozenset(mutated["permissions"]["allow"])))
 
+    def test_claude_decision_mutations(self):
+        permissions = json.loads(read_text(CLAUDE_SETTINGS))["permissions"]
+        mutations = {
+            "cluster ssh leaves ask": lambda p: p.__setitem__("ask", ["Bash(sudo *)"]),
+            "cluster ssh ask loses option forms": lambda p: p["ask"].__setitem__(1, "Bash(ssh sherlock-plain *)"),
+            "ssh to any host asks": lambda p: p["ask"].append("Bash(ssh *)"),
+            "shk leaves allow": lambda p: p["allow"].remove("Bash(shk *)"),
+            "project shk leaves allow": lambda p: p["allow"].remove("Bash(.venv/bin/shk *)"),
+            "rsync leaves allow": lambda p: p["allow"].remove("Bash(rsync *)"),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(mutation=name):
+                mutated = copy.deepcopy(permissions)
+                mutate(mutated)
+                self.assert_rejected(claude_decision_problems(mutated))
+
     def test_codex_rules_mutations(self):
         rules = read_text(CODEX_RULES)
         mutations = {
@@ -342,6 +467,7 @@ class PolicyMutationTests(unittest.TestCase):
             "host path": rules + "\n# /home/someone/bin/tool\n",
             "routine command": rules + "\n# git push origin main\n",
             "guardrail removed": rules.replace("git clean -fd", "git clean"),
+            "cluster ssh guardrail removed": rules.replace("ssh sherlock-dtn hostname", "ssh sherlock-dtn"),
             "empty": "",
         }
         for name, text in mutations.items():
@@ -422,6 +548,14 @@ class InstalledCodexExecPolicyTests(unittest.TestCase):
                 output = self.check(*command)
                 self.assertRegex(output, r'"matchedRules"\s*:\s*\[\]')
                 self.assertNotRegex(output, r'"decision"\s*:')
+
+    def test_routine_remote_commands_match_no_rule(self):
+        for command in (("ssh", "lab-ubuntu", "hostname"), ("ssh", "-o", "BatchMode=yes", "mac", "uptime"),
+                        ("scp", "results.csv", "sherlock-dtn:scratch/"),
+                        ("rsync", "-a", "data/", "sherlock-dtn:scratch/data/"),
+                        ("shk", "exec", "--", "cat", "/etc/agents/AGENTS.md")):
+            with self.subTest(command=command):
+                self.assertRegex(self.check(*command), r'"matchedRules"\s*:\s*\[\]')
 
     def test_destructive_commands_prompt_for_review(self):
         for command in REVIEWED_COMMANDS:

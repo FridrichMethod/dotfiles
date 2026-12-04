@@ -373,6 +373,10 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   1M-context models) are shared. The tracked Codex config sets
   portable model and reasoning defaults and allows up to 12 concurrent threads
   per session, including the root agent. Host-local profiles are preserved.
+- &#x1F512; **Cluster access.** The shared Claude permissions allow
+  sherlock-kit's `shk` and ask a person before a raw `ssh` to `sherlock-plain`,
+  `marlowe-plain` or `sherlock-dtn`; the Codex rules send that ssh to review
+  ([cluster access](docs/ai-config.md#cluster-access)).
 - &#x1F333; **Worktrees.** Both global guides place persistent agent worktrees in the
   current project's `.worktrees/` directory; brief disposable work may use
   `/tmp`. Keep unfinished work and handoffs in durable storage. After
