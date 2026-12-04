@@ -2029,7 +2029,7 @@ installer, named in [`config/payloads.tsv`](../config/payloads.tsv). No login,
 profile or schedule installs or refreshes them, on any home, and the script
 keeps no state of its own. Each run downloads its repository's unpinned `main`
 install script; the kit's installs
-the newest patch release of the channel the file declares.
+the kit's newest release, as the file's kit channel row declares.
 [payloads.md](payloads.md) is the contract.
 
 setup-host prints this as a non-blocking judgment block until the doctor's

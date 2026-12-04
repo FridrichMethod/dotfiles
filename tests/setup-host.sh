@@ -838,7 +838,7 @@ expect_line check-fresh 'HUMAN-BEGIN H1-fcitx5 gui'
 expect_line check-fresh 'HUMAN-BEGIN H7-chsh chsh'
 expect_line check-fresh 'HUMAN-BEGIN H7-payloads judgment'
 expect_text check-fresh out '# coding-agent-kit, PyMOLScripts and awesome-skills install and update only when a person runs them, through their own installers (config/payloads.tsv); no login installs or refreshes them'
-expect_text check-fresh out 'the kit then follows the newest patch release of channel 0.10'
+expect_text check-fresh out 'the kit then follows its newest release'
 # A home without a chezmoi config: sync-payloads refuses there, so only the
 # line is named.
 expect_line check-fresh '# rerun the line below to update them later (sync-payloads needs ~/.config/chezmoi/chezmoi.toml, which this home lacks). To install them now, in the foreground:'
@@ -857,19 +857,27 @@ cmp -s "$TEST_TMP/before" "$TEST_TMP/after" || {
 
 # The payload line runs every payload repo's installer, with bounded
 # downloads (curl is the stub; it logs each URL and serves each repo a
-# do-nothing installer).
+# do-nothing installer, the kit's logging its arguments). The kit's channel
+# is that of the newest release tag of its local remote.
 : >"$EVENT_LOG"
 : >"$CURL_ARGS_LOG"
+make_remote FridrichMethod/coding-agent-kit install.sh >/dev/null
+"$REAL_GIT" -C "$REMOTES/FridrichMethod/coding-agent-kit.git" tag v0.10.0
 printf 'exit 0\n' >"$TEST_TMP/payload-installer.sh"
+printf 'printf "kit-install %%s\\n" "$*" >>"$EVENT_LOG"\n' >"$TEST_TMP/payload-kit-installer.sh"
 for repo in coding-agent-kit PyMOLScripts awesome-skills; do
-    printf 'https://raw.githubusercontent.com/FridrichMethod/%s/main/install.sh\t%s\n' "$repo" "$TEST_TMP/payload-installer.sh"
+    installer=$TEST_TMP/payload-installer.sh
+    [ "$repo" != coding-agent-kit ] || installer=$TEST_TMP/payload-kit-installer.sh
+    printf 'https://raw.githubusercontent.com/FridrichMethod/%s/main/install.sh\t%s\n' "$repo" "$installer"
 done >"$TEST_TMP/payload-url-map.tsv"
 env -i HOME="$TEST_TMP/payload-home" PATH="$FAKE_BIN:/usr/bin:/bin" EVENT_LOG="$EVENT_LOG" \
     CURL_ARGS_LOG="$CURL_ARGS_LOG" URL_MAP="$TEST_TMP/payload-url-map.tsv" \
+    REAL_GIT="$REAL_GIT" GIT_CONFIG_GLOBAL="$GITCONFIG" GIT_CONFIG_NOSYSTEM=1 \
     sh -c "$PAYLOAD_LINE" >/dev/null 2>&1 || true
 for repo in coding-agent-kit PyMOLScripts awesome-skills; do
     expect_event "curl:https://raw.githubusercontent.com/FridrichMethod/$repo/main/install.sh"
 done
+expect_event 'kit-install --managed --channel 0.10'
 grep -Fq -- '--connect-timeout 10 --max-time 60' "$CURL_ARGS_LOG" || fail 'the payload downloads are not bounded'
 
 # On a home with a chezmoi config the payload line runs the hook of the

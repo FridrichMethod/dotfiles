@@ -18,14 +18,15 @@ internal payload backend, `scripts/commands/payloads-sync.sh` (Unix) or
 or schedule installs or refreshes them.
 
 There is no submodule, no bump workflow and no pin on the dotfiles side. The
-kit follows the newest patch release of the `MAJOR.MINOR` channel that
-`config/payloads.tsv` declares (`0.10`); PyMOLScripts and awesome-skills
-install from their `main`. What each repository installs, its options and its
+kit follows its newest release: `config/payloads.tsv` declares `kit channel
+newest`, so each run reads the kit's newest `vX.Y.Z` tag and passes that
+release's `MAJOR.MINOR` channel ([channel newest](#channel-newest));
+PyMOLScripts and awesome-skills install from their `main`. What each repository installs, its options and its
 own state are in its README; this file covers only how dotfiles calls them.
 
 | Item | Repository | Unix | Native Windows |
 | --- | --- | --- | --- |
-| `kit` | coding-agent-kit | a managed install of channel `0.10`: `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and the four helpers in `~/.claude/coding-agent-kit/` | nothing: the kit is not available there (it has no `windows-*` rows) |
+| `kit` | coding-agent-kit | a managed install of its newest release: `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and the four helpers in `~/.claude/coding-agent-kit/` | nothing: the kit is not available there (it has no `windows-*` rows) |
 | `pymol` | PyMOLScripts | `~/.pymolrc` and `~/.pymolrc.py` | the same two files in `$HOME` |
 | `skills` | awesome-skills | its skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
 
@@ -49,15 +50,16 @@ those below; `tests/payload-update.sh` fails on any other.
 
 | Field | Meaning |
 | --- | --- |
-| `channel` | `kit` only: the coding-agent-kit `MAJOR.MINOR` channel this configuration is written for |
+| `channel` | `kit` only: `newest`, the channel of the kit's newest release at each run, or a `MAJOR.MINOR` channel, which holds the kit on that line ([channel newest](#channel-newest)) |
+| `releases` | `kit` only: the kit's git repository, whose `vX.Y.Z` tags are its releases; read only for channel `newest` |
 | `unix-probe`, `windows-probe` | succeeds once the item is installed; until then the backend runs its install command, after that its update command |
 | `unix-install`, `windows-install` | the first-install command; an item without a `windows-install` row (the kit) is not available on native Windows: it is no default item there, and a run that names it says so (exit 0) |
 | `unix-update`, `windows-update` | the update command; without one the install command runs again, which is the update for PyMOLScripts and awesome-skills |
 | `person-status` | an exit status with which the repo stops for a person, whose message names what to do; the backend words such a failure as one that waits for a person. `3` for both: PyMOLScripts at a locally edited `~/.pymolrc` or `~/.pymolrc.py`, which it leaves alone (see [the hook](#unix)); awesome-skills where it will not go on alone: an interrupted update it cannot undo because a file it would restore was edited since, an update that would remove many installed skills at once, a Codex skill folder that would pass 1,990 entries, or a Codex folder layout it cannot use; its message names the command to run, such as `--restore` |
 
 `unix-*` values are POSIX `sh` and `windows-*` values PowerShell 7, evaluated
-by the backend (the sh one with the kit channel in `$channel`) and with one
-helper:
+by the backend (the sh one with the kit channel in `$channel`, empty when
+channel `newest` cannot be read) and with one helper:
 
 - `payload_script INTERPRETER SOURCE [ARG...]` (sh) and
   `Invoke-DotfilesPayloadScript SOURCE [ARG...]` (PowerShell, which runs the
@@ -110,9 +112,32 @@ helper:
   installer starts in; git that an installer runs from another directory is
   that repository's to guard.
 
-Every URL is under `https://raw.githubusercontent.com/FridrichMethod/`:
-`tests/payload-update.sh` points that prefix at `file://` fakes and fails on
-any other URL, so a test can never reach the network.
+Every URL is under `https://raw.githubusercontent.com/FridrichMethod/`, or
+`https://github.com/FridrichMethod/` for the kit's releases row:
+`tests/payload-update.sh` points those prefixes at `file://` fakes and a
+local git repository and fails on any other URL, so a test can never reach
+the network.
+
+### Channel newest
+
+With `kit channel newest`, each run that installs or updates the kit first
+lists the tags of the `releases` row with `git ls-remote --tags`, started in
+`/` for the reason above. Only `vX.Y.Z` tags whose numbers have no leading
+zero count, as the kit reads them, compared as numbers; the newest one's
+`MAJOR.MINOR` becomes `$channel`. The install row then runs the kit's
+bootstrap with `--managed --channel MAJOR.MINOR` and the update row runs
+`--update --channel MAJOR.MINOR`: a host's managed root remembers its
+channel and a plain `--update` keeps it, while a run that names another
+channel switches to that channel's newest release, so an installed host
+takes a new minor at its next `sync-payloads kit`. The listing is bounded
+like a download: git's `http.lowSpeedTime` ends a stall after
+`DOTFILES_PAYLOAD_TIMEOUT` seconds, and an existing `timeout` or `gtimeout`
+bounds the whole call. When git is missing, the listing fails or it has no
+release, the run warns and `$channel` stays empty, so the kit chooses: a
+first install takes the channel of its newest release, an update keeps the
+installed one. A failed listing counts as a failed download, so the run
+tries no later download. A `MAJOR.MINOR` channel row instead holds the kit
+on that line and lists nothing.
 
 ## The hook
 
@@ -244,7 +269,7 @@ Never elevate payload installation.
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `DOTFILES_PAYLOAD_ITEMS` | `kit pymol skills` (native Windows: `pymol skills`, the items with a `windows-install` row) | the items a run without arguments installs or updates and the doctor's `payloads` row checks, separated by spaces; set but empty selects none; on native Windows a named item without a `windows-install` row (the kit) is left out |
-| `DOTFILES_PAYLOAD_TIMEOUT` | `60` | the bound, in seconds, of each download of an installer script |
+| `DOTFILES_PAYLOAD_TIMEOUT` | `60` | the bound, in seconds, of each download of an installer script and of the kit's release listing |
 
 Set them in the environment your terminals and ssh sessions start with: every
 rc file in this repository is tracked, so there is no local file to set them
@@ -307,41 +332,42 @@ lock: concurrent runs converge.
 
 Each install command downloads its repository's `main` install script, an
 unpinned branch head, over https from raw.githubusercontent.com. The kit's `main` script only bootstraps: it
-installs and then runs the code of a release of the declared channel, and
-later updates run that release's own installer. A new kit patch release
-therefore reaches a host the next time a person runs `sync-payloads kit`
-there, checked only by the kit's own CI and release process. Dotfiles'
-`ci.yml` installs the real kit of the channel in its Linux and macOS jobs on
-every push and runs the cases that need it ([testing.md](testing.md)), which
-shows a breaking patch only after it was released.
+installs and then runs the code of a release of the channel the backend
+passes, and later updates run that release's own installer. A new kit
+release, a new minor included, therefore reaches a host the next time a
+person runs `sync-payloads kit` there, checked only by the kit's own CI and
+release process. Dotfiles' `ci.yml` installs the real kit's newest release
+in its Linux and macOS jobs on every push and runs the cases that need it
+([testing.md](testing.md)), which shows a breaking release only after it was
+released.
 
-## Changing the kit channel
+## A breaking kit release
 
-`kit channel` is the `MAJOR.MINOR` line the rest of this configuration is
-written for: the helper paths in `settings.json`, the completion directory in
-`.zshrc` and the public launcher/install commands it calls. Test entry points
-clear inherited kit variable prefixes through `tests/lib/environment.sh` and
-`.ps1`, without scanning the kit's implementation. A new minor release
-(breaking while the kit is 0.x) is taken through a
-reviewed change, landed like any other (a `ci/**` branch, see AGENTS.md):
+Channel `newest` takes every new kit minor release, which may break the
+kit's public contract while the kit is 0.x. This configuration depends on
+the helper paths in `settings.json` and `~/.codex/hooks.json`, the completion
+directory in `.zshrc` and the public launcher/install commands it calls.
+Test entry points clear inherited kit variable prefixes through
+`tests/lib/environment.sh` and `.ps1`, without scanning the kit's
+implementation. When a kit release changes what this configuration uses,
+adapt it in a reviewed change, landed like any other (a `ci/**` branch, see
+AGENTS.md):
 
 1. Read the kit's CHANGELOG for the new line and adapt what it changed in this
-   repository: `settings.json`, `.zshrc`, the public integration tests and the
-   `kit` rows. Preserve shared test-environment isolation.
-2. Change the `kit channel` row. The update row passes it too
-   (`... --update --channel "$channel"`): a
-   host's managed root remembers its channel and a plain `--update` keeps it,
-   while a run that names another channel switches to that channel's newest
-   release, so an installed host moves at its next `sync-payloads kit`.
-3. Push the branch: CI installs the real kit of the new channel and runs the
+   repository: `settings.json`, `hooks.json`, `.zshrc`, the public
+   integration tests and the `kit` rows. Preserve shared test-environment
+   isolation.
+2. Push the branch: CI installs the real kit's newest release and runs the
    installed-kit cases for the required helpers, launcher commands and
    completion wiring. Extra upstream helpers or variable names are allowed.
 
-A host keeps its installed line until a person runs `sync-payloads kit`
-there, so run it on every host once the change has landed. A bad patch
-release is fixed forward in the kit, with a newer patch (never move a tag);
-hosts take it at their next `sync-payloads kit`. Going back to an older line
-is a channel change to that line.
+Until that change has landed, a `MAJOR.MINOR` channel row naming the last
+line this configuration works with holds every host there: an installed host
+on a newer line switches back to that line's newest release at its next
+`sync-payloads kit`. Set the row back to `newest` with the adapting change.
+A host keeps its installed release until a person runs `sync-payloads kit`
+there. A bad patch release is fixed forward in the kit, with a newer patch
+(never move a tag); hosts take it at their next `sync-payloads kit`.
 
 ## Adapting to the repositories' interfaces
 

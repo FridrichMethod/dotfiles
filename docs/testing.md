@@ -15,8 +15,8 @@ macOS and Windows runners' homes.)
 | `macos-15` | `/bin/bash ./tests/run.sh --ci` | Python 3.12, Node 24, verified chezmoi v2.74.0; the real coding-agent-kit, as on Linux; fzf-tab cloned from its `config/bootstrap/git-clones.tsv` row into the runner's temp directory as `FZF_TAB_TEST_DIR`; retain system Bash and BSD utilities |
 | `windows-2025` | `./tests/run.ps1 -CI` in native PowerShell | Python 3.12, Node 24 and verified chezmoi v2.74.0; no coding-agent-kit, which installs nothing on native Windows; Git and PowerShell come from the runner and are checked explicitly |
 
-Each Unix job first installs the real coding-agent-kit of the channel that
-`config/payloads.tsv` declares, with the explicit payload command,
+Each Unix job first installs the real coding-agent-kit release that
+`config/payloads.tsv` selects (its newest), with the explicit payload command,
 `HOME="$RUNNER_TEMP/kit-home" ./dotfiles payloads sync kit`. It then
 exports that home as `DOTFILES_TEST_KIT_HOME`, which the cases that need an
 installed kit read; without it, as in the Windows job (the kit installs
@@ -516,7 +516,11 @@ the hooks read. Nothing installs unless a person runs it: a call without
 `--now` first (none, a bare item or an unknown argument, under maintenance
 too) prints one usage line on stderr and exits 2; none writes state, and a
 login through `home/dot_profile` runs no installer. `--now` installs the
-default items in config order, the kit on the declared channel with stdin
+default items in config order, the kit on the channel of the newest
+release tag of a local git repository (numbers compared as numbers, invalid
+tags ignored; a new minor moves an installed kit; a failed or stalled listing
+warns, lets the kit choose and ends the run's downloads; a `MAJOR.MINOR` row
+holds the channel and lists nothing) with stdin
 closed, runs each installed item's update command the next time, keeps no
 state of its own and returns only once its installer has finished. The suite
 also covers `DOTFILES_PAYLOAD_ITEMS` (empty selects none, an unknown item
@@ -879,7 +883,7 @@ step in `summary.tsv`:
    not its profile prints the H7-payloads block, which stays a skipped
    reminder where it does: coding-agent-kit (not on `win`, where it installs
    nothing), PyMOLScripts and awesome-skills install from GitHub through each
-   repo's own installer, the kit at the newest patch of the channel
+   repo's own installer, the kit at its newest release, as
    `config/payloads.tsv` declares, within the
    45-minute block limit. It must exit 0, and the doctor's `payloads` row
    (`--tsv`) must then be `ok` and name what it found installed. On Windows,

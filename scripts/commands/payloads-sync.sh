@@ -9,7 +9,8 @@
 # failed. Only a person runs it: no login or schedule does, it starts no
 # background run and it keeps no state of its own. Knobs:
 # DOTFILES_PAYLOAD_ITEMS (the items without arguments; default: kit pymol
-# skills), DOTFILES_PAYLOAD_TIMEOUT (seconds per download, default 60).
+# skills), DOTFILES_PAYLOAD_TIMEOUT (seconds per download or kit release
+# listing, default 60).
 #
 # Any call without --now first prints one usage line on stderr and exits 2
 # before anything else, maintenance included.
@@ -195,6 +196,58 @@ payload_script() {
     return "$script_status"
 }
 
+# release VERSION: VERSION is X.Y.Z, numbers without a leading zero, as the
+# kit reads its tags.
+release() {
+    case $1 in *.*.*.* | *[!0-9.]* | .* | *. | *..*) return 1 ;; *.*.*) ;; *) return 1 ;; esac
+    case .$1 in *.0[0-9]*) return 1 ;; esac
+}
+
+# newest_channel: set channel to the MAJOR.MINOR of the highest vX.Y.Z tag at
+# the kit's releases row, listed by git ls-remote in / (see payload_script),
+# within the timeout. A listing that fails counts as a failed download. When
+# there is none, channel stays empty with a warning: the commands then let
+# the kit choose (a first install takes its newest release's channel, an
+# update keeps the installed one).
+newest_channel() {
+    channel=
+    field kit releases
+    releases=$value
+    if [ -z "$releases" ]; then
+        dotfiles_log warn 'kit: channel newest needs a kit releases row in config/payloads.tsv; the kit chooses its channel'
+        return 0
+    fi
+    if ! command -v git >/dev/null 2>&1; then
+        dotfiles_log warn "kit: git is not installed, so the newest release at $releases is unknown; the kit chooses its channel"
+        return 0
+    fi
+    if [ -n "$offline" ]; then
+        dotfiles_log warn "kit: skipped listing $releases: a download already failed in this run; the kit chooses its channel"
+        return 0
+    fi
+    # A stall ends the listing anywhere; timeout(1) bounds it where it exists.
+    set -- git -c http.lowSpeedLimit=1000 -c "http.lowSpeedTime=$timeout" ls-remote --tags "$releases"
+    if command -v timeout >/dev/null 2>&1; then
+        set -- timeout "$timeout" "$@"
+    elif command -v gtimeout >/dev/null 2>&1; then
+        set -- gtimeout "$timeout" "$@"
+    fi
+    if ! tags=$(cd / && GIT_TERMINAL_PROMPT=0 exec "$@" </dev/null 2>/dev/null); then
+        offline=1
+        dotfiles_log warn "kit: cannot list the releases at $releases (within ${timeout}s); the kit chooses its channel"
+        return 0
+    fi
+    newest=$(printf '%s\n' "$tags" | while read -r _ ref; do
+        version=${ref#refs/tags/v}
+        [ "$version" = "$ref" ] || ! release "$version" || printf '%s\n' "$version"
+    done | sort -t. -k1,1n -k2,2n -k3,3n | sed -n '$p')
+    if [ -z "$newest" ]; then
+        dotfiles_log warn "kit: $releases has no vX.Y.Z release; the kit chooses its channel"
+        return 0
+    fi
+    channel=${newest%.*}
+}
+
 # installed ITEM: its unix-probe row succeeds.
 installed() {
     field "$1" unix-probe || return 1
@@ -210,6 +263,7 @@ run() {
     field kit channel
     # shellcheck disable=SC2034 # for the evaluated command
     channel=$value
+    [ "$1" != kit ] || [ "$channel" != newest ] || newest_channel
     field "$1" person-status
     person=$value
     if ! field "$1" "unix-$action" && ! field "$1" unix-install; then

@@ -24,8 +24,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      # The real coding-agent-kit release of the channel config/payloads.tsv
-      # declares, installed by the payload hook's own command into a home of
+      # The real coding-agent-kit release config/payloads.tsv selects (its
+      # newest), installed by the payload hook's own command into a home of
       # its own, for the AI integration cases that need an installed kit
       # (DOTFILES_TEST_KIT_HOME; they skip without it). The network is fine in
       # this step, never in a test. A failed install fails the job.

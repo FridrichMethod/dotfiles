@@ -2,10 +2,14 @@
 # a person runs them (sync-payloads): scripts/commands/payloads-sync.sh on Unix,
 # scripts/commands/payloads-sync.ps1 on native Windows (docs/payloads.md). This file
 # is the one place that names their URLs, install paths and commands, and the
-# coding-agent-kit channel this configuration is written for; each command is
-# the repo's own documented install or update interface.
+# coding-agent-kit channel; each command is the repo's own documented install
+# or update interface.
 # Tab-separated; columns: item field value. Fields:
-#   channel          the coding-agent-kit MAJOR.MINOR release channel
+#   channel          the coding-agent-kit MAJOR.MINOR release channel, or
+#                    newest: the channel of the newest release that the
+#                    releases row lists at each run
+#   releases         the kit's git repository, whose vX.Y.Z tags are its
+#                    releases (read with git ls-remote for channel newest)
 #   unix-probe       succeeds once the item is installed; until then the hook
 #   windows-probe    runs its install command, after that its update command
 #   unix-install     the first-install command; an item without a
@@ -13,8 +17,8 @@
 #                    (the kit: coding-agent-kit runs on Linux, macOS and WSL)
 #   unix-update      the update command (default: the install command, which
 #   windows-update   is also the update for PyMOLScripts and awesome-skills);
-#                    the kit's names the channel, so a reviewed change of the
-#                    channel row moves every installed host to that channel
+#                    the kit's names the channel, so an installed host moves
+#                    to a new channel at its next run
 #   person-status    an exit status with which the repo stops for a person,
 #                    which the hook and the doctor word as such; its message
 #                    names what to do (3 for both: PyMOLScripts at a locally
@@ -25,7 +29,8 @@
 # awesome-skills' ownership manifests (claude.json, codex.json in its state
 # directory) or library clone.
 # Unix values are POSIX sh and Windows values PowerShell 7, evaluated by the
-# hook, the sh one with the kit channel in $channel, and with
+# hook, the sh one with the kit channel in $channel (empty when channel newest
+# cannot be read: then the kit chooses, as docs/payloads.md says), and with
 #   payload_script INTERPRETER SOURCE [ARG...]       (sh)
 #   Invoke-DotfilesPayloadScript SOURCE [ARG...]     (PowerShell)
 # which download SOURCE when it is a URL (curl or wget; .NET HttpClient)
@@ -34,10 +39,11 @@
 # it into a shell, run it with ARG in / (PowerShell: in $PSHOME; never in
 # the caller's directory or the download's) and return its exit status (75:
 # another run holds that repo's lock).
-kit	channel	0.10
+kit	channel	newest
+kit	releases	https://github.com/FridrichMethod/coding-agent-kit.git
 kit	unix-probe	test -f "${XDG_DATA_HOME:-$HOME/.local/share}/coding-agent-kit/current/install.sh"
-kit	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/coding-agent-kit/main/install.sh --channel "$channel"
-kit	unix-update	payload_script sh "${XDG_DATA_HOME:-$HOME/.local/share}/coding-agent-kit/current/install.sh" --update --channel "$channel"
+kit	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/coding-agent-kit/main/install.sh --managed ${channel:+--channel "$channel"}
+kit	unix-update	payload_script sh "${XDG_DATA_HOME:-$HOME/.local/share}/coding-agent-kit/current/install.sh" --update ${channel:+--channel "$channel"}
 pymol	person-status	3
 pymol	unix-probe	test -f "$HOME/.pymolrc" && test -f "$HOME/.pymolrc.py"
 pymol	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.sh

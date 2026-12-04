@@ -54,8 +54,9 @@ try {
     Assert-True ($config.Contains('https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.ps1')) 'config/payloads.tsv no longer downloads PyMOLScripts from raw.githubusercontent.com/FridrichMethod'
     # coding-agent-kit installs nothing on native Windows.
     Assert-True (-not ($config -match "(?m)^kit`twindows-")) 'config/payloads.tsv has a windows row for the kit, which does not install on native Windows'
-    $config = $config.Replace('https://raw.githubusercontent.com/FridrichMethod/', $base).Replace('Join-Path $HOME ', 'Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME ')
-    Assert-True (-not ($config -match 'https?://')) 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod'
+    # The kit's releases row (git, Unix only) points at the same base.
+    $config = $config.Replace('https://raw.githubusercontent.com/FridrichMethod/', $base).Replace('https://github.com/FridrichMethod/', $base).Replace('Join-Path $HOME ', 'Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME ')
+    Assert-True (-not ($config -match 'https?://')) 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod and github.com/FridrichMethod'
     # A row only this fixture has, so the generic field keeps its coverage
     # though no Windows item of the real file uses it: an update command
     # that runs an installed script (skills).
