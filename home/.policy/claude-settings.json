@@ -52,10 +52,7 @@
       "Bash(rm -fr ~)"
     ],
     "ask": [
-      "Bash(sudo *)",
-      "Bash(ssh *sherlock-plain*)",
-      "Bash(ssh *marlowe-plain*)",
-      "Bash(ssh *sherlock-dtn*)"
+      "Bash(sudo *)"
     ]
   },
   "attribution": {

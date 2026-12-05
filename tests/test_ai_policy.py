@@ -69,15 +69,10 @@ EXPECTED_ALLOW = frozenset({
     "Bash(gh issue create *)",
     "Bash(gh release create *)",
 })
-# AGENTS.md "Preserve Claude permission tiers": ask holds sudo and raw ssh to the
-# Stanford cluster aliases; deny holds sudo pip/pip3, sudo rm and the exact root
-# and home rm patterns, never with a trailing wildcard.
-EXPECTED_ASK = [
-    "Bash(sudo *)",
-    "Bash(ssh *sherlock-plain*)",
-    "Bash(ssh *marlowe-plain*)",
-    "Bash(ssh *sherlock-dtn*)",
-]
+# AGENTS.md "Preserve Claude permission tiers": ask holds only sudo; deny holds
+# sudo pip/pip3, sudo rm and the exact root and home rm patterns, never with a
+# trailing wildcard.
+EXPECTED_ASK = ["Bash(sudo *)"]
 EXPECTED_DENY = [
     "Bash(sudo pip:*)",
     "Bash(sudo pip3:*)",
@@ -113,6 +108,8 @@ ROUTINE_COMMANDS = (
     "git push origin main",
     "curl -LsS https://example.com",
     "ssh lab-ubuntu hostname",
+    "ssh sherlock-plain hostname",
+    "ssh -oBatchMode=yes -oProxyCommand=false sherlock-plain cat /etc/agents/AGENTS.md",
     "shk status --all",
     "npx prettier --check .",
     "pip install package",
@@ -130,27 +127,23 @@ REVIEWED_COMMANDS = (
     "dd if=image.raw of=device.img",
     "mkfs /dev/example",
     "sudo apt-get update",
-    "ssh sherlock-plain hostname",
-    "ssh marlowe-plain hostname",
-    "ssh sherlock-dtn hostname",
-    "ssh -oBatchMode=yes -oProxyCommand=false sherlock-plain cat /etc/agents/AGENTS.md",
 )
 
-# Commands and the tier the portable Claude arrays must give them. Agents reach
-# the cluster login nodes through sherlock-kit (shk exec); raw ssh to a cluster
-# alias asks a person, with or without options before the host, while ssh to
-# other hosts, scp and rsync stay allowed. None is no rule: auto mode classifies.
+# Commands and the tier the portable Claude arrays must give them. The global
+# guides send agents to the cluster login nodes through sherlock-kit (shk exec),
+# and ssh to every host, the cluster aliases included, stays allowed with no ask
+# rule, as do scp and rsync. None is no rule: auto mode classifies.
 CLAUDE_DECISIONS = {
     "ask": (
+        "sudo apt-get update",
+    ),
+    "allow": (
         "ssh sherlock-plain hostname",
         "ssh -oBatchMode=yes -oProxyCommand=false sherlock-plain cat /etc/agents/AGENTS.md",
         "ssh -o BatchMode=yes marlowe-plain squeue --me",
         "ssh marlowe-plain",
         "ssh user@sherlock-dtn ls",
         "ssh -O check sherlock-dtn",
-        "sudo apt-get update",
-    ),
-    "allow": (
         "ssh lab-ubuntu hostname",
         "ssh -oBatchMode=yes mac uptime",
         "scp results.csv sherlock-dtn:scratch/",
@@ -185,7 +178,7 @@ def claude_policy_problems(settings, expected_allow=EXPECTED_ALLOW):
     if len(allow) != len(set(allow)) or set(allow) != expected_allow:
         problems.append("permissions.allow differs from the reviewed broad-allow set")
     if permissions.get("ask") != EXPECTED_ASK:
-        problems.append("permissions.ask must be exactly sudo and raw ssh to the cluster aliases")
+        problems.append("permissions.ask must hold only Bash(sudo *)")
     if permissions.get("deny") != EXPECTED_DENY:
         problems.append("permissions.deny must be exactly the reviewed sudo and root/home rm rules")
     problems.extend(f"permissions.allow names {fragment!r} in {rule!r}"
@@ -446,9 +439,9 @@ class PolicyMutationTests(unittest.TestCase):
     def test_claude_decision_mutations(self):
         permissions = json.loads(read_text(CLAUDE_SETTINGS))["permissions"]
         mutations = {
-            "cluster ssh leaves ask": lambda p: p.__setitem__("ask", ["Bash(sudo *)"]),
-            "cluster ssh ask loses option forms": lambda p: p["ask"].__setitem__(1, "Bash(ssh sherlock-plain *)"),
+            "cluster ssh asks": lambda p: p["ask"].append("Bash(ssh *sherlock-plain*)"),
             "ssh to any host asks": lambda p: p["ask"].append("Bash(ssh *)"),
+            "ssh leaves allow": lambda p: p["allow"].remove("Bash(ssh *)"),
             "shk leaves allow": lambda p: p["allow"].remove("Bash(shk *)"),
             "project shk leaves allow": lambda p: p["allow"].remove("Bash(.venv/bin/shk *)"),
             "rsync leaves allow": lambda p: p["allow"].remove("Bash(rsync *)"),
@@ -467,7 +460,8 @@ class PolicyMutationTests(unittest.TestCase):
             "host path": rules + "\n# /home/someone/bin/tool\n",
             "routine command": rules + "\n# git push origin main\n",
             "guardrail removed": rules.replace("git clean -fd", "git clean"),
-            "cluster ssh guardrail removed": rules.replace("ssh sherlock-dtn hostname", "ssh sherlock-dtn"),
+            "cluster ssh prompts": rules + '\nprefix_rule(pattern = ["ssh", "sherlock-plain"], decision = "prompt",'
+                                           ' match = ["ssh sherlock-plain hostname"])\n',
             "empty": "",
         }
         for name, text in mutations.items():
@@ -551,6 +545,9 @@ class InstalledCodexExecPolicyTests(unittest.TestCase):
 
     def test_routine_remote_commands_match_no_rule(self):
         for command in (("ssh", "lab-ubuntu", "hostname"), ("ssh", "-o", "BatchMode=yes", "mac", "uptime"),
+                        ("ssh", "sherlock-plain", "hostname"),
+                        ("ssh", "-oBatchMode=yes", "-oProxyCommand=false", "sherlock-plain", "cat",
+                         "/etc/agents/AGENTS.md"),
                         ("scp", "results.csv", "sherlock-dtn:scratch/"),
                         ("rsync", "-a", "data/", "sherlock-dtn:scratch/data/"),
                         ("shk", "exec", "--", "cat", "/etc/agents/AGENTS.md")):

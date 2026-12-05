@@ -234,12 +234,11 @@ after review.
 
 ## Permission policy rationale
 
-The portable Claude arrays intentionally reserve ask for sudo and raw ssh to
-the Stanford cluster aliases, and deny for the irrecoverable extremes listed in
-AGENTS.md. In auto mode an ask rule prompts a person even when a hook would
-allow the command, so broad ask rules would remove commands from classifier
-review. Ordinary rm, recursive rm, git clean and npx therefore remain
-classifier decisions, not portable allow/ask rules.
+The portable Claude arrays intentionally reserve ask for sudo and deny for the
+irrecoverable extremes listed in AGENTS.md. In auto mode an ask rule prompts a
+person even when a hook would allow the command, so broad ask rules would remove
+commands from classifier review. Ordinary rm, recursive rm, git clean and npx
+therefore remain classifier decisions, not portable allow/ask rules.
 
 The classifier has built-in checks for critical paths, including root, its
 direct children, HOME, the working directory and parents, directory-wide globs
@@ -259,28 +258,19 @@ permission to loosen live .claude settings. A person applies those changes.
 
 Agents reach the Sherlock and Marlowe login nodes through the project's
 sherlock-kit: `shk` for jobs, status and transfers, and `shk exec` for one
-command over the user's existing control master. Allow names the forms the
-sherlock-kit skill recommends: `Bash(shk *)`, `Bash(.venv/bin/shk *)` (also
-written `./.venv/bin/shk`) and `Bash(python -m sherlock_kit *)`; `uv run shk`
-and other paths match none.
-Ask holds `Bash(ssh *sherlock-plain*)`, `Bash(ssh *marlowe-plain*)` and
-`Bash(ssh *sherlock-dtn*)`. Claude Code evaluates deny, then ask, then allow,
-and the first tier with a match decides, so these prompt a person although
-`Bash(ssh *)` matches too. A `*` matches any text, spaces included, so options
-before the host, a `user@` prefix and a missing remote command are covered.
-ssh to other hosts, scp and rsync (ad-hoc transfers to `sherlock-dtn`
-included) stay allowed. A Bash rule matches the command text as written:
-`/usr/bin/ssh`, `sh -c`, the TTY aliases `sherlock` and `marlowe` and the bare
-host names are not covered, so the rules guard a habit, not a boundary. Like
-every shell allow rule, the shk rules are suspended in auto mode, so the
-classifier still reviews each shk call, billed Marlowe submissions included;
-they apply in the other modes.
+command over the user's existing control master. The global guides, not the
+permission arrays, carry that rule. Allow names the forms the sherlock-kit
+skill recommends: `Bash(shk *)`, `Bash(.venv/bin/shk *)` (also written
+`./.venv/bin/shk`) and `Bash(python -m sherlock_kit *)`; `uv run shk` and
+other paths match none. Like every shell allow rule, the shk rules are
+suspended in auto mode, so the classifier still reviews each shk call, billed
+Marlowe submissions included; they apply in the other modes.
 
-Codex prefix rules match literal arguments from the first one, without
-wildcards. `portable.rules` therefore prompts for `ssh ALIAS ...` and for the
-`ssh -oBatchMode=yes -oProxyCommand=false ALIAS ...` form; another option
-spelling would need a rule that prompts every ssh. The configured automatic
-reviewer handles those prompts. Codex has no shk allow rule: portable rules
+`ssh` to every host, the cluster aliases `sherlock-plain`, `marlowe-plain` and
+`sherlock-dtn` included, stays in allow (`Bash(ssh *)`) with no ask rule, as do
+scp and rsync, so no rule makes a raw ssh to a login node prompt a person; in
+auto mode the classifier reviews it like any other shell command. The Codex
+rules hold no ssh rule either. Codex has no shk allow rule: portable rules
 grant no allow, and an allow decision would run the command outside the
 sandbox without review.
 

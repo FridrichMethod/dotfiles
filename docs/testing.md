@@ -500,8 +500,8 @@ set and the `ask`/`deny` tiers AGENTS.md fixes, `defaultMode` `auto`,
 `autoMode.classifyAllShell` and the literal `$defaults`, `effortLevel`, the
 cleared plugin hooks, empty attribution, both agents-md plugin IDs and no
 portable `model`; the tier (deny, ask, allow or none) that the documented
-Bash rule matcher gives each example command, so raw `ssh` to a cluster alias
-asks while `shk`, scp, rsync and ssh to other hosts stay allowed;
+Bash rule matcher gives each example command, so `shk`, scp, rsync and `ssh`
+to every host, the cluster aliases included, stay allowed while sudo asks;
 prompt-only portable Codex rules without host paths or
 routine commands and with every guardrail; global `CLAUDE.md` and `AGENTS.md`
 that differ only in the destructive-action bullets and share one version-free
