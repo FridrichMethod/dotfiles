@@ -9,6 +9,12 @@
       },
       {
         "path": [
+          "model_context_window"
+        ],
+        "type": "positive-integer"
+      },
+      {
+        "path": [
           "model_reasoning_effort"
         ],
         "type": "string"

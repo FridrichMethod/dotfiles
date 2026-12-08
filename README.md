@@ -370,9 +370,10 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   stay local. Read [AI configuration](docs/ai-config.md) before policy edits.
 - &#x1F4BB; **Models stay local.** Claude model selection remains machine-local; its
   effort, plugins, permissions and the auto-compact window (`auto` for the
-  1M-context models) are shared. The tracked Codex config sets
-  portable model and reasoning defaults and allows up to 12 concurrent threads
-  per session, including the root agent. Host-local profiles are preserved.
+  1M-context models) are shared. Codex shares model and reasoning defaults,
+  requests a 1,000,000-token window up to the model's supported maximum, and
+  allows up to 12 concurrent threads per session, including the root agent.
+  Host-local profiles are preserved.
 - &#x1F512; **Cluster access.** The global guides send agents to Sherlock and
   Marlowe through sherlock-kit's `shk`; the shared Claude permissions allow it,
   and no Claude or Codex rule asks before `ssh` to any host, the cluster aliases

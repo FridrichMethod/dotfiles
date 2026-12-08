@@ -115,7 +115,7 @@ Codex ownership and required types live in
 
 | TOML path | Owned required keys |
 | --- | --- |
-| Top level | `model`, `model_reasoning_effort`, `plan_mode_reasoning_effort`, `personality`, `default_permissions`, `approval_policy`, `approvals_reviewer`, `project_doc_fallback_filenames` |
+| Top level | `model`, `model_context_window` (positive integer), `model_reasoning_effort`, `plan_mode_reasoning_effort`, `personality`, `default_permissions`, `approval_policy`, `approvals_reviewer`, `project_doc_fallback_filenames` |
 | `features` | `network_proxy`, `memories` |
 | `features.multi_agent_v2` | `max_concurrent_threads_per_session` (positive integer) |
 | `permissions.workspace-net` | `description`, `extends` |
@@ -123,6 +123,10 @@ Codex ownership and required types live in
 | `permissions.workspace-net.network.domains` | `"*"` |
 | `memories` | `generate_memories`, `use_memories` |
 | `tui` | `status_line` (ordered string array) |
+
+The shared `model_context_window` requests 1,000,000 tokens. Codex caps the
+window at the selected model's catalog maximum. Use `/status` to see the
+usable window for a session. The auto-compaction threshold stays local.
 
 The shared status line includes the cumulative session token total and
 Codex's built-in estimated thread cost item. Codex CLI 0.166.0 exposes cost only for

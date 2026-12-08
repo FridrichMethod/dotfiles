@@ -13,6 +13,7 @@ from chezmoi_source_support import ROOT, SourceFixture, expected_entries, snapsh
 # changing the owned set is a reviewed edit of both files.
 POLICY = (
     (("model",), "string"),
+    (("model_context_window",), "positive-integer"),
     (("model_reasoning_effort",), "string"),
     (("plan_mode_reasoning_effort",), "string"),
     (("personality",), "string"),
@@ -78,7 +79,7 @@ class CodexPolicyMetadataTests(unittest.TestCase):
             "owned": [{"path": list(path), "type": kind} for path, kind in POLICY],
         }}
         self.assertEqual(json.loads(MANIFEST.read_text(encoding="utf-8")), expected)
-        self.assertEqual(len(POLICY), 19)
+        self.assertEqual(len(POLICY), 20)
 
     def test_portable_leaves_are_exactly_the_owned_paths_with_their_types(self):
         # An unowned portable key would never deploy (unknown portable fields
@@ -119,6 +120,8 @@ class CodexConfigTests(unittest.TestCase):
     def test_round_trip_retains_unknown_types_and_exact_ownership(self):
         initial = '''# Canonical output intentionally replaces comments.
 model = "old"
+model_context_window = 272000
+model_auto_compact_token_limit = 180000
 local_mode = "old"
 local_table = {network_access = true}
 "features.local" = "literal survives"
@@ -150,6 +153,7 @@ name = "second"
             source_before = snapshot(fixture.source)
             expected = tomllib.loads(initial)
             portable = tomllib.loads(PORTABLE.read_text(encoding="utf-8"))
+            self.assertEqual(portable["model_context_window"], 1_000_000)
             for path, _kind in POLICY:
                 parent = expected
                 for key in path[:-1]:
