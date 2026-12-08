@@ -124,7 +124,8 @@ class ClaudeSettingsTests(unittest.TestCase):
                 self.assertEqual(rendered["permissions"][name], portable["permissions"][name], name)
             self.assertEqual(rendered["permissions"]["additionalDirectories"], ["/machine-only/project"])
             self.assertIs(rendered["autoMode"]["classifyAllShell"], True)
-            self.assertEqual(rendered["autoMode"]["environment"], ["machine-only context"])
+            # Arrays replace wholesale: the portable classifier context wins.
+            self.assertEqual(rendered["autoMode"]["environment"], portable["autoMode"]["environment"])
             self.assertEqual(rendered["effortLevel"], portable["effortLevel"])
             # Per-model effort stays local; the portable auto-compact window wins.
             self.assertEqual(rendered["modelSettings"]["claude-opus-5-5"],

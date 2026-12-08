@@ -253,6 +253,12 @@ Recently denied (retry with r); auto mode pauses after 3 consecutive or 20 total
 blocks. Keep the literal $defaults entries when tuning autoMode prose so the
 built-in allow/soft_deny lists remain included.
 
+`autoMode.environment` gives the classifier shared context after its own
+`$defaults`: the research work, the protected default branches, and the lab
+workstation and both clusters as multi-user hosts whose other accounts are not
+to be touched. The array replaces each host's list wholesale, so it holds only
+statements true on every host and names no other account or host-local limit.
+
 With classifyAllShell enabled, Bash allow rules are suspended in auto mode.
 Protected-path writes are checked before allow rules even outside that mode.
 Adding a shell allow pattern cannot fix a classifier false positive or grant

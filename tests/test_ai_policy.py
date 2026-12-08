@@ -313,9 +313,9 @@ AUTO_MODE_PROTECTED = ("home/", ".chezmoiroot", "~/.claude", "~/.codex", "~/.ssh
 
 
 def auto_mode_problems(auto):
-    """Loosened or malformed autoMode prose; [] when allow/soft_deny keep $defaults and every protection."""
+    """Loosened or malformed autoMode prose; [] when allow/soft_deny/environment keep $defaults and every protection."""
     problems = []
-    for name in ("allow", "soft_deny"):
+    for name in ("allow", "soft_deny", "environment"):
         rules = auto.get(name)
         if not isinstance(rules, list) or rules[:1] != ["$defaults"] or rules.count("$defaults") != 1:
             problems.append(f"{name} must start with the single literal $defaults")
@@ -343,6 +343,8 @@ AUTO_MODE_MUTATIONS = {
     "soft_deny moves $defaults": lambda auto: auto["soft_deny"].append(auto["soft_deny"].pop(0)),
     "allow repeats $defaults": lambda auto: auto["allow"].append("$defaults"),
     "soft_deny gains non-ASCII prose": lambda auto: auto["soft_deny"].append("Never remove caches \u2014 ever."),
+    "environment loses $defaults": lambda auto: auto["environment"].remove("$defaults"),
+    "environment gains non-ASCII prose": lambda auto: auto["environment"].append("Research \u2014 science."),
     **{f"soft_deny drops {subject}": _without(subject) for subject in AUTO_MODE_PROTECTED},
 }
 
