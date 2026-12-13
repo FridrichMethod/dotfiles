@@ -28,7 +28,7 @@ tmux-fzf	$HOME/.tmux/plugins/tmux-fzf	https://github.com/sainnhe/tmux-fzf.git	ma
 catppuccin-tmux	$HOME/.tmux/plugins/tmux	https://github.com/catppuccin/tmux.git	main	unix
 extrakto	$HOME/.tmux/plugins/extrakto	https://github.com/laktak/extrakto.git	master	unix
 tmux-yank	$HOME/.tmux/plugins/tmux-yank	https://github.com/tmux-plugins/tmux-yank.git	master	unix
-tmux-floax	$HOME/.tmux/plugins/tmux-floax	https://github.com/omerxx/tmux-floax.git	main	unix
+tmux-floax	$HOME/.tmux/plugins/tmux-floax	https://github.com/FridrichMethod/tmux-floax.git	main	unix
 tmux-which-key	$HOME/.tmux/plugins/tmux-which-key	https://github.com/alexwforsythe/tmux-which-key.git	main	unix
 tmux-cpu	$HOME/.tmux/plugins/tmux-cpu	https://github.com/tmux-plugins/tmux-cpu.git	master	unix
 tmux-battery	$HOME/.tmux/plugins/tmux-battery	https://github.com/tmux-plugins/tmux-battery.git	master	unix
