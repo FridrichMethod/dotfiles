@@ -425,18 +425,19 @@ sync-payloads [kit] [pymol] [skills]           # interactive shortcut
 sync-skills                                    # sync-payloads skills
 ```
 
-`config/payloads.tsv` owns platform selection and the kit channel (`newest`:
-each run takes the kit's newest release). There are no submodules or
-consumer-side source pins. awesome-skills
+Each sync takes the newest coding-agent-kit release and follows `main` for
+PyMOLScripts and awesome-skills. `config/payloads.tsv` owns platform selection
+and the kit's `newest` channel. There are no submodules or consumer-side
+source pins. awesome-skills
 manages its own copies under `~/.claude/skills/`, `~/.codex/skills/` and
 `~/.agents/skills/awesome-skills/`; Codex reads both of its roots. Selection
 and migration stay with that repository's installer.
 
 On native Windows use `dotfiles payloads sync`, these profile functions, or
 `& CHECKOUT\dotfiles.ps1 payloads sync` in an ordinary, unelevated PowerShell.
-It manages PyMOLScripts and awesome-skills, not the kit. The
-[sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) toolkit is
-separate: consumer projects pin/install their own.
+Windows syncs PyMOLScripts and awesome-skills. Login updates and payload
+sync run independently of [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit),
+which agents use on a workstation to [reach the clusters](docs/hosts.md#cluster-access).
 
 <details>
 <summary><b>&#x1F6E1;&#xFE0F; State, exit codes and download safety</b></summary>

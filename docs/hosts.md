@@ -103,16 +103,15 @@ no-terminal job-control notice), HEAD at `main` and a clean status. Per host:
 - lab-ubuntu, wsl-ubuntu: as above.
 - mac: a non-login SSH command first runs `. /etc/profile; . ~/.profile`, so
   PATH matches a login shell (`path_helper`).
-- sherlock: through `sherlock-plain`, first use a login Bash (`bash -lc`)
+- sherlock: through `shk exec`, first use a login Bash (`bash -lc`)
   to initialize the site's Lmod environment, then the login env's interactive
   zsh, with those outer shells' own updaters off. A bare non-login SSH command
   can omit Lmod and falsely report the site-provided Node and AI tools missing.
-- marlowe: inside the micromamba login env, from its interactive login zsh
-  (`$HOME/micromamba/envs/login/bin/zsh -il`, reached through `marlowe-plain`
-  or `ssh -o RemoteCommand=none marlowe`), with that outer shell's updater
-  off. Start that zsh from a login Bash (`bash -lc`), which sets Lmod's
-  `MODULEPATH`, so that it loads the site's default modules; a bare
-  `marlowe-plain` command sees the system tools and no module.
+- marlowe: use `shk --site marlowe exec` to start a login Bash (`bash -lc`)
+  and then the micromamba login env's interactive zsh
+  (`$HOME/micromamba/envs/login/bin/zsh -il`). Keep both updaters off.
+  Bash sets Lmod's `MODULEPATH` so zsh can load the site's default modules.
+  A bare non-login command sees the system tools and no module.
 - win: a one-off limited-token task ([win](#win)) checks that the PowerShell
   7 and Windows PowerShell 5.1 profiles parse and load. For a noninteractive
   updater check, dot-source the configured source's `lib/chezmoi-guard.ps1`
@@ -217,23 +216,28 @@ suite passes without skips, including the history cases under all three
 cultures and the oh-my-posh prompt rendering. Rerun it after a change to
 those tests or to the profile and updater they test.
 
+## Cluster access
+
+The [Sherlock toolkit](https://github.com/FridrichMethod/sherlock-kit) is a
+workstation tool for agents operating the clusters. Login updates and
+[payload sync](payloads.md) run without it, including on the clusters.
+Use a separate dotfiles provisioning environment on the workstation.
+For each rollout, install from the tip of the default branch with
+`sherlock-kit @ git+https://github.com/FridrichMethod/sherlock-kit`.
+Use that environment's absolute `shk` path and a separate configuration
+for each site. Keep both outside the checkout and the managed home files.
+Use only existing control masters. Never authenticate for the user.
+
 ## Sherlock
 
 - Before any Sherlock work, and again after a summary or compaction, read
-  `/etc/agents/AGENTS.md` and its topic files (`policy.md`, `storage.md`,
-  `software.md`, `slurm.md`) through the existing control master
-  (`ssh -oBatchMode=yes -oProxyCommand=false sherlock-plain cat
-  /etc/agents/AGENTS.md`). Their numbered site rules take precedence.
+  `shk rules workstation` and check the `sherlock-plain` master with
+  `shk doctor`. Read `shk exec -- cat /etc/agents/AGENTS.md` and the topic
+  files beside it (`policy.md`, `storage.md`, `software.md`, `slurm.md`)
+  the same way. Their numbered site rules take precedence.
 - On a login node run only light foreground commands: no job, detached
   process, supervisor or environment build there. HPC environments are built
   only inside a Slurm allocation, never under `$SCRATCH`.
-- The controller for jobs, status and transfers is
-  `~/.local/share/chezmoi-sherlock-kit-provisioning` on lab-ubuntu: a plain uv
-  project, not a Git repository, whose `pyproject.toml` and `uv.lock` pin the
-  sherlock-kit v0.6.0 release tag. Call its absolute `.venv/bin/shk`, never `uv run`, with
-  that directory as the working directory, and read `shk rules workstation`
-  before using it; `shk doctor` checks the existing master. Dotfiles pins no
-  sherlock-kit and installs no `shk`, rules or skill.
 - Sherlock's glibc 2.17 runs only the official static musl chezmoi, which
   S4-chezmoi selects.
 - An interactive zsh on a login node starts no ssh-agent: only the
@@ -249,12 +253,14 @@ those tests or to the profile and updater they test.
 
 ## Marlowe
 
-- Marlowe publishes no `/etc/agents` rules; read its site documentation
-  before an installation or a substantive change.
+- Read `shk --site marlowe rules workstation` and the
+  [site documentation](https://marlowe-research.stanford.edu/documentation/).
+  Use `shk --site marlowe` for every command, with `site = "marlowe"`,
+  the user's `account` and the existing `marlowe-plain` master.
 - Interactive login shells put the micromamba login env (`$HOME/micromamba`,
-  env `login`) first. Non-interactive shells, such as `ssh marlowe-plain
-  CMD`, see the system tools: `/usr/bin/tmux` there is below the 3.4 floor,
-  so start tmux and run the doctor from an interactive login shell.
+  env `login`) first. Non-interactive shells see the system tools.
+  The system's `/usr/bin/tmux` is below the 3.4 floor, so start tmux and
+  run the doctor from an interactive login shell.
 - The marlowe zsh does not load the oh-my-zsh `brew` plugin. The only
   Homebrew prefix on the host, `/home/linuxbrew/.linuxbrew`, belongs to other
   users; loading it would run their `brew shellenv` at every interactive

@@ -1616,11 +1616,10 @@ in the environment it starts from, so sessions on several nodes do not race its
 updater over the shared home. Do not leave agents running unattended on login
 nodes.
 
-**Sherlock toolkit.** Consumer projects install and pin `shk` from its
-[standalone repository](https://github.com/FridrichMethod/sherlock-kit).
-Neither setup-host nor H7-deploy installs its launcher, rules or skill. The
-controller the agents use for Sherlock work is in
-[hosts](hosts.md#sherlock).
+**Sherlock toolkit.** Each consumer project manages its own `shk`.
+Setup, deployment and payload sync install none of its files. See
+[cluster access](hosts.md#cluster-access) for the workstation environment
+agents use to reach Sherlock and Marlowe.
 
 **OS and glibc.** Record `cat /etc/os-release` and `ldd --version` on each
 cluster; vendor binaries and conda-forge builds each need a minimum glibc.

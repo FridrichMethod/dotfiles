@@ -141,10 +141,10 @@ of missing them; manifest parity tests require every ID to remain documented.
 | `claude` | mac, wsl-ubuntu, lab-ubuntu, win | Claude Code is unavailable |
 | `codex` | mac, wsl-ubuntu, lab-ubuntu, win | Codex is unavailable |
 
-The Sherlock toolkit is installed and pinned by consumer projects from its
-[standalone repository](https://github.com/FridrichMethod/sherlock-kit).
-Dotfiles does not install `shk`, toolkit rules or skills; [hosts](hosts.md#sherlock)
-names the controller the agents use for Sherlock work.
+Projects manage their own [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit)
+installations. The dotfiles CLI, login hooks and payload sync run without
+`shk`. Agents use a separate workstation environment for
+[cluster access](hosts.md#cluster-access).
 
 ### Desktop tier
 
