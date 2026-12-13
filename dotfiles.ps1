@@ -29,6 +29,7 @@ Use dotfiles help COMMAND for command options. Requires PowerShell 7.0+.
         'doctor' {
             Write-Output @'
 Usage: dotfiles doctor [OPTIONS]
+The payloads check verifies installation offline. Use dotfiles payloads sync to update.
   --host VALUE    Host name (Windows backend default: win).
   --tier VALUE    all or a quoted comma list, e.g. 'core,cli,ai'.
   --tsv           Emit tab-separated results.
@@ -43,6 +44,7 @@ unless --online is selected. Unix-only options are unavailable here.
         'setup' {
             Write-Output @'
 Usage: dotfiles setup [OPTIONS]
+Run dotfiles payloads sync separately to install or update payloads from main.
   --host VALUE    Host name (Windows backend default: win).
   --tier VALUE    all or a quoted comma list, e.g. 'core,cli,ai'.
   --check         Show pending work, offline and without changes.
@@ -59,9 +61,9 @@ Value options also accept --name=VALUE. Exit 3 means work remains.
         'payloads sync' {
             Write-Output @'
 Usage: dotfiles payloads sync [ITEM...]
-Install or update the selected payload repositories in the foreground.
-With no items, the backend selects the Windows defaults. Maintenance blocks
-execution. Item validation, retries and locking belong to the backend.
+Install or update the selected items from the latest commit on main.
+Windows supports pymol and skills. Omit ITEM to use backend defaults.
+Maintenance blocks execution.
   --help, -h      Show this help.
 '@
         }

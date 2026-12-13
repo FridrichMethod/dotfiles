@@ -172,7 +172,7 @@ background, the helper runs `codex delete --force` for each session whose
 rollout is older than that; the helper's
 [documentation](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/helpers.md#codex-session-cleanup)
 covers its state, log and limits. The hook command does nothing until the kit
-installs the helper (channel 0.10 or newer).
+installs the helper. Run `sync-payloads kit` to update it from `main`.
 
 Codex runs the hook only once it is trusted: the first session on each host
 after deployment shows "Hooks need review", and "Trust all" records the

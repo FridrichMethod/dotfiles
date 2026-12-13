@@ -425,13 +425,16 @@ sync-payloads [kit] [pymol] [skills]           # interactive shortcut
 sync-skills                                    # sync-payloads skills
 ```
 
-Each sync takes the newest coding-agent-kit release and follows `main` for
-PyMOLScripts and awesome-skills. `config/payloads.tsv` owns platform selection
-and the kit's `newest` channel. There are no submodules or consumer-side
-source pins. awesome-skills
-manages its own copies under `~/.claude/skills/`, `~/.codex/skills/` and
-`~/.agents/skills/awesome-skills/`; Codex reads both of its roots. Selection
-and migration stay with that repository's installer.
+Each explicit sync follows the latest commit on each selected repository's
+`main` branch, including untagged commits. [The manifest](config/payloads.tsv)
+selects the installer and platform. A managed kit on a release channel
+switches to `main` with `sync-payloads kit`. Run `codex-as --version` to
+see the installed commit.
+
+awesome-skills manages its own copies under `~/.claude/skills/`,
+`~/.codex/skills/` and `~/.agents/skills/awesome-skills/`. Codex reads
+both of its roots. Selection and migration stay with that repository's
+installer.
 
 On native Windows use `dotfiles payloads sync`, these profile functions, or
 `& CHECKOUT\dotfiles.ps1 payloads sync` in an ordinary, unelevated PowerShell.

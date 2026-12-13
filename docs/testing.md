@@ -15,16 +15,16 @@ macOS and Windows runners' homes.)
 | `macos-15` | `/bin/bash ./tests/run.sh --ci` | Python 3.12, Node 24, verified chezmoi v2.74.0; the real coding-agent-kit, as on Linux; fzf-tab cloned from its `config/bootstrap/git-clones.tsv` row into the runner's temp directory as `FZF_TAB_TEST_DIR`; retain system Bash and BSD utilities |
 | `windows-2025` | `./tests/run.ps1 -CI` in native PowerShell | Python 3.12, Node 24 and verified chezmoi v2.74.0; no coding-agent-kit, which installs nothing on native Windows; Git and PowerShell come from the runner and are checked explicitly |
 
-Each Unix job first installs the real coding-agent-kit release that
-`config/payloads.tsv` selects (its newest), with the explicit payload command,
-`HOME="$RUNNER_TEMP/kit-home" ./dotfiles payloads sync kit`. It then
+Each Unix job installs the latest commit from coding-agent-kit's `main`
+with `HOME="$RUNNER_TEMP/kit-home" ./dotfiles payloads sync kit`. It then
 exports that home as `DOTFILES_TEST_KIT_HOME`, which the cases that need an
 installed kit read; without it, as in the Windows job (the kit installs
 nothing on native Windows), they skip. The network is used in that step
 only, never in a test, and a failed install fails the job. To run them
 locally, install the kit into a scratch home the same way, with
 `XDG_DATA_HOME`, `XDG_STATE_HOME` and `BASH_COMPLETION_USER_DIR` unset so
-nothing reaches your own, and set `DOTFILES_TEST_KIT_HOME` to it.
+nothing reaches your own, and set `DOTFILES_TEST_KIT_HOME` to it. The suite
+checks that both launchers report the same full commit on `main`.
 
 Both gitleaks hooks read `.gitleaks.toml`, which extends the defaults with
 any `sk-ant-<kind><nn>` token family and with any file under a `.secrets`
@@ -519,21 +519,19 @@ the hooks read. Nothing installs unless a person runs it: a call without
 `--now` first (none, a bare item or an unknown argument, under maintenance
 too) prints one usage line on stderr and exits 2; none writes state, and a
 login through `home/dot_profile` runs no installer. `--now` installs the
-default items in config order, the kit on the channel of the newest
-release tag of a local git repository (numbers compared as numbers, invalid
-tags ignored; a new minor moves an installed kit; a failed or stalled listing
-warns, lets the kit choose and ends the run's downloads; a `MAJOR.MINOR` row
-holds the channel and lists nothing) with stdin
-closed, runs each installed item's update command the next time, keeps no
-state of its own and returns only once its installer has finished. The suite
+default items in config order with stdin closed. A second run picks up a
+changed kit bootstrap from `main` and passes `--managed --channel main`
+even if the installed kit only supports numeric channels. A missing
+bootstrap fails the update without running the installed copy. Each run
+keeps no state of its own and waits for its installers. The suite
 also covers `DOTFILES_PAYLOAD_ITEMS` (empty selects none, an unknown item
 fails before anything runs); a failed install's retry line and exit 1 while
 the other items still run; exit 75 as no failure; the person-status rows; a
 stalled download ending within `DOTFILES_PAYLOAD_TIMEOUT` without a second
 download; each download staged alone in a fresh private directory of
 `TMPDIR` (under its absolute path when `TMPDIR` is relative), removed
-afterwards even when its installer fails; every installer, a download or the
-kit's installed update, starting in `/`, outside the caller's working
+afterwards even when its installer fails; every installer, including a fixture's
+local update command, starting in `/`, outside the caller's working
 directory, where git finds no planted `TMPDIR/.git` (dotfiles chooses only the
 directory an installer starts in; git it runs from elsewhere is its own); a
 failed download, the wget fallback and a host with neither; and the
@@ -886,9 +884,8 @@ step in `summary.tsv`:
    not its profile prints the H7-payloads block, which stays a skipped
    reminder where it does: coding-agent-kit (not on `win`, where it installs
    nothing), PyMOLScripts and awesome-skills install from GitHub through each
-   repo's own installer, the kit at its newest release, as
-   `config/payloads.tsv` declares, within the
-   45-minute block limit. It must exit 0, and the doctor's `payloads` row
+   repo's own installer from `main` as `config/payloads.tsv` declares,
+   within the 45-minute block limit. It must exit 0, and the doctor's `payloads` row
    (`--tsv`) must then be `ok` and name what it found installed. On Windows,
    both the installer and doctor must exit 0 before an `ok` payloads row
    naming installed items can pass; doctor failures report their own exit

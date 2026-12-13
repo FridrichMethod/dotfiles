@@ -11,9 +11,7 @@ dotfiles_test_clear_git_environment
 
 # scripts/commands/payloads-sync.sh against fake installers served from file:// URLs:
 # the real config/payloads.tsv with its raw.githubusercontent.com prefix
-# pointed at a local directory, its github.com prefix at a local git
-# repository whose tags are the kit's releases, and a curl that refuses
-# every other scheme.
+# pointed at a local directory. curl refuses all other non-loopback URLs.
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_TMP="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-payload-update.XXXXXX")"
@@ -38,13 +36,11 @@ fail() {
     exit 1
 }
 
-TAB=$'\t'
 REAL_CURL=$(command -v curl) || {
     printf 'ERROR: tests/payload-update.sh needs curl (for file:// URLs).\n' >&2
     exit 1
 }
 REMOTE=$TEST_TMP/remote
-GIT_REMOTE=$TEST_TMP/git
 FIXTURE=$TEST_TMP/repo
 mkdir -p "$TEST_TMP/bin" "$FIXTURE/scripts/commands" "$FIXTURE/lib" "$FIXTURE/config" \
     "$REMOTE/coding-agent-kit/main" "$REMOTE/PyMOLScripts/main" "$REMOTE/awesome-skills/main"
@@ -53,20 +49,13 @@ cp "$REPO_ROOT/dotfiles" "$FIXTURE/dotfiles"
 # The guard and .chezmoiroot make the fixture a source a chezmoi config can name.
 cp "$REPO_ROOT/lib/terminal.sh" "$REPO_ROOT/lib/chezmoi-guard.sh" "$FIXTURE/lib/"
 printf 'home\n' >"$FIXTURE/.chezmoiroot"
-sed -e "s#https://raw.githubusercontent.com/FridrichMethod/#file://$REMOTE/#g" \
-    -e "s#https://github.com/FridrichMethod/#file://$GIT_REMOTE/#g" \
+sed "s#https://raw.githubusercontent.com/FridrichMethod/#file://$REMOTE/#g" \
     "$REPO_ROOT/config/payloads.tsv" >"$FIXTURE/config/payloads.tsv"
-grep -q "file://$REMOTE/coding-agent-kit/main/install.sh" "$FIXTURE/config/payloads.tsv" ||
-    fail 'config/payloads.tsv no longer downloads the kit from raw.githubusercontent.com/FridrichMethod'
-grep -q "^kit${TAB}releases${TAB}file://$GIT_REMOTE/coding-agent-kit.git\$" "$FIXTURE/config/payloads.tsv" ||
-    fail 'config/payloads.tsv no longer lists the kit releases at github.com/FridrichMethod/coding-agent-kit.git'
-grep -q "^kit${TAB}channel${TAB}newest\$" "$FIXTURE/config/payloads.tsv" ||
-    fail 'config/payloads.tsv no longer follows the newest kit release'
 if grep -q 'https\?://' "$FIXTURE/config/payloads.tsv"; then
-    fail 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod and github.com/FridrichMethod'
+    fail 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod'
 fi
 # Every field of config/payloads.tsv is one the hooks read.
-unknown_fields=$(awk -F '\t' '!/^#/ && NF && $2 !~ /^(channel|releases|(unix|windows)-(probe|install|update)|person-status)$/ { print NR ": " $1 " " $2 }' \
+unknown_fields=$(awk -F '\t' '!/^#/ && NF && $2 !~ /^((unix|windows)-(probe|install|update)|person-status)$/ { print NR ": " $1 " " $2 }' \
     "$REPO_ROOT/config/payloads.tsv")
 [[ -z "$unknown_fields" ]] || fail "config/payloads.tsv has a field no hook reads: $unknown_fields"
 # Each item names each field once: the readers take the first row, so a
@@ -101,9 +90,8 @@ pwd -P >"$EVENTS.$1-cwd"
 unset GIT_DIR GIT_WORK_TREE GIT_CEILING_DIRECTORIES
 git rev-parse --absolute-git-dir >"$EVENTS.$1-git" 2>/dev/null || :
 SH
-# The kit's bootstrap installs a managed root whose current/install.sh is the
-# update command, and the three Claude helpers. Every fake records its
-# working directory with record-cwd.
+# A managed kit installed from a tag has current/install.sh but may reject
+# --channel main. Only the downloaded bootstrap can migrate that home.
 cat >"$REMOTE/coding-agent-kit/main/install.sh" <<'SH'
 #!/bin/sh
 printf 'kit-install [%s] stdin=[%s]\n' "$*" "$(cat)" >>"$EVENTS"
@@ -111,8 +99,7 @@ record-cwd kit
 [ "${FAKE_KIT_STATUS:-0}" = 0 ] || exit "$FAKE_KIT_STATUS"
 root=${XDG_DATA_HOME:-$HOME/.local/share}/coding-agent-kit
 mkdir -p "$root/current" "$HOME/.claude/coding-agent-kit"
-printf '%s\n' '#!/bin/sh' 'printf "kit-update [%s]\n" "$*" >>"$EVENTS"' 'record-cwd kit' \
-    'echo "kit-update: fake output" >&2' 'exit "${FAKE_KIT_STATUS:-0}"' >"$root/current/install.sh"
+printf '%s\n' '#!/bin/sh' 'echo stale-installer >>"$EVENTS"' 'exit 97' >"$root/current/install.sh"
 for helper in statusline notify check-git-hooks; do
     : >"$HOME/.claude/coding-agent-kit/$helper.cjs"
 done
@@ -146,29 +133,6 @@ mkdir -p "$HOME/.local/share/awesome-skills"
 printf '{}\n' >"$HOME/.local/share/awesome-skills/claude.json"
 SH
 chmod +x "$TEST_TMP/bin/curl" "$TEST_TMP/bin/record-cwd"
-# The kit's releases: the tags of a local repository, read by the real git.
-# Only valid vX.Y.Z tags count, compared as numbers (0.10 above 0.9), so the
-# newest release here is 0.10.1, an annotated tag, whose peeled ^{} line
-# counts no more than the others.
-REAL_GIT=$(command -v git) || {
-    printf 'ERROR: tests/payload-update.sh needs git (for the kit releases).\n' >&2
-    exit 1
-}
-ln -s "$REAL_GIT" "$TEST_TMP/bin/git"
-KIT_RELEASES=$GIT_REMOTE/coding-agent-kit.git
-# kit_git ARG...: git in the releases repository, without the caller's config.
-kit_git() {
-    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "$REAL_GIT" -C "$KIT_RELEASES" \
-        -c user.name=fixture -c user.email=fixture@example.invalid "$@"
-}
-mkdir -p "$KIT_RELEASES"
-kit_git -c init.defaultBranch=main init -q
-kit_git commit -q --allow-empty -m release
-for tag in v0.9.2 v0.10.0 v0.11 v01.12.0 v0.12.0-rc1 v0.12.0.1 w1.0.0; do
-    kit_git tag "$tag"
-done
-kit_git tag -a -m v0.10.1 v0.10.1
-
 CASE=0
 # new_home: a fresh HOME and event log for the next case.
 new_home() {
@@ -246,67 +210,47 @@ in_env bash --noprofile --norc -i -c '. "$1"' _ "$REPO_ROOT/home/dot_profile" >"
 expect_events ''
 expect_no_state 'a login'
 
-# --now installs the default items in config order, the kit on the declared
-# channel, stdin closed; an installed item runs its update command (the
-# kit's installed current/install.sh --update, the others' install command).
-# It keeps no state of its own.
+# --now installs the default items in config order with stdin closed.
+# A repeat run must use each repository's current bootstrap again.
 new_home
 now
 [[ "$STATUS" == 0 ]] || fail '--now failed'
-expect_events "kit-install [--managed --channel 0.10] stdin=[]
+expect_events "kit-install [--managed --channel main] stdin=[]
 pymol-install []
 skills-install [] bash=yes"
 expect_line "$OUT" '[dotfiles] [step] kit: installing'
 expect_line "$OUT" '[dotfiles] [ok] skills: install done'
 [[ -z "$(find "$TEST_TMP" -maxdepth 1 -name 'dotfiles-payload.*')" ]] || fail 'a download was left behind'
+# A change to the main bootstrap reaches an installed host immediately.
+kit_script=$REMOTE/coding-agent-kit/main/install.sh
+cp "$kit_script" "$TEST_TMP/original-kit.sh"
+printf '%s\n' 'echo new-bootstrap >>"$EVENTS"' >>"$kit_script"
 : >"$EVENTS"
 now
-expect_events 'kit-update [--update --channel 0.10]
+mv "$TEST_TMP/original-kit.sh" "$kit_script"
+[[ "$STATUS" == 0 ]] || fail 'updating through the main bootstrap failed'
+expect_events 'kit-install [--managed --channel main] stdin=[]
+new-bootstrap
 pymol-install []
 skills-install [] bash=yes'
 expect_line "$OUT" '[dotfiles] [step] kit: updating'
 expect_line "$OUT" '[dotfiles] [ok] kit: update done'
 expect_no_state '--now'
 
-# Channel newest is the channel of the newest release, read at every run: a
-# new minor moves an installed kit at its next run. Without a listing (here:
-# the repository is gone) a first install lets the kit choose and an update
-# keeps the installed channel; the failed listing counts as a failed
-# download, so the run tries no other.
-kit_git tag v0.11.0
-: >"$EVENTS"
-now kit
-[[ "$STATUS" == 0 ]] || fail 'the update to a new minor failed'
-expect_events 'kit-update [--update --channel 0.11]'
-kit_git tag -d v0.11.0 >/dev/null
-mv "$KIT_RELEASES" "$KIT_RELEASES.away"
+# A failed bootstrap download must not run the installed copy or try a
+# later download. A lock held by another kit update is still exit 75.
+mv "$kit_script" "$TEST_TMP/kit-away.sh"
 : >"$EVENTS"
 now kit pymol
-[[ "$STATUS" == 1 ]] || fail 'a run whose listing failed downloaded on'
-expect_events 'kit-update [--update]'
-expect_text "$ERR" "[dotfiles] [warn] kit: cannot list the releases at file://$KIT_RELEASES (within 60s); the kit chooses its channel"
-expect_text "$ERR" "skipped file://$REMOTE/PyMOLScripts/main/install.sh: a download already failed in this run"
-new_home
-now kit
-[[ "$STATUS" == 1 ]] || fail 'a first install without a listing downloaded on'
+mv "$TEST_TMP/kit-away.sh" "$kit_script"
+[[ "$STATUS" == 1 ]] || fail 'a missing kit bootstrap was accepted'
 expect_events ''
-expect_text "$ERR" "skipped file://$REMOTE/coding-agent-kit/main/install.sh: a download already failed in this run"
-mv "$KIT_RELEASES.away" "$KIT_RELEASES"
-# A MAJOR.MINOR channel row holds the kit on that channel and lists nothing.
-PINNED=$TEST_TMP/pinned
-cp -R "$FIXTURE" "$PINNED"
-sed -e "s#^kit${TAB}channel${TAB}newest\$#kit${TAB}channel${TAB}0.9#" \
-    -e "s#^kit${TAB}releases${TAB}.*#kit${TAB}releases${TAB}file://$TEST_TMP/no-such-repository#" \
-    "$FIXTURE/config/payloads.tsv" >"$PINNED/config/payloads.tsv"
-new_home
-for _ in install update; do
-    STATUS=0
-    in_env sh "$PINNED/scripts/commands/payloads-sync.sh" --now kit >"$OUT" 2>"$ERR" || STATUS=$?
-    [[ "$STATUS" == 0 ]] && ! grep -Fq '[warn]' "$ERR" || fail "a pinned channel run failed or warned (exit $STATUS)"
-done
-expect_events 'kit-install [--managed --channel 0.9] stdin=[]
-kit-update [--update --channel 0.9]'
-rm -r "$PINNED"
+expect_text "$ERR" "cannot download file://$kit_script"
+expect_text "$ERR" "skipped file://$REMOTE/PyMOLScripts/main/install.sh: a download already failed in this run"
+expect_text "$ERR" 'kit: update failed (exit 1)'
+FAKE_KIT_STATUS=75 now kit
+[[ "$STATUS" == 0 ]] || fail 'a busy kit update failed the run'
+expect_text "$OUT" 'kit: another run holds its lock'
 
 # --now never detaches: every installer runs in the foreground, so the run
 # returns only once its installer has finished. Together with the login
@@ -320,7 +264,7 @@ FAKE_PYMOL_DELAY=1 now pymol
 new_home
 DOTFILES_PAYLOAD_ITEMS='skills kit' now
 expect_events 'skills-install [] bash=yes
-kit-install [--managed --channel 0.10] stdin=[]'
+kit-install [--managed --channel main] stdin=[]'
 : >"$EVENTS"
 DOTFILES_PAYLOAD_ITEMS='' now
 [[ "$STATUS" == 0 ]] || fail 'an empty selection failed'
@@ -343,7 +287,7 @@ expect_events ''
 new_home
 FAKE_KIT_STATUS=1 now
 [[ "$STATUS" == 1 ]] || fail '--now did not fail for a failed item'
-expect_events 'kit-install [--managed --channel 0.10] stdin=[]
+expect_events 'kit-install [--managed --channel main] stdin=[]
 pymol-install []
 skills-install [] bash=yes'
 RERUN="'$FIXTURE/dotfiles' payloads sync"
@@ -404,21 +348,6 @@ elapsed=$(($(date +%s) - started))
 expect_text "$ERR" "cannot download http://127.0.0.1:$(cat "$TEST_TMP/port")/coding-agent-kit/main/install.sh (within 3s)"
 expect_text "$ERR" "skipped http://127.0.0.1:$(cat "$TEST_TMP/port")/PyMOLScripts/main/install.sh: a download already failed in this run"
 [[ "$(grep -c '^curl$' "$EVENTS")" == 1 ]] || fail 'the run tried a second download'
-# A release listing that stalls ends within it too, and the kit's update
-# keeps its channel.
-sed "s#file://$GIT_REMOTE/#http://127.0.0.1:$(cat "$TEST_TMP/port")/#" "$FIXTURE/config/payloads.tsv" >"$STALLED/config/payloads.tsv"
-new_home
-now kit
-[[ "$STATUS" == 0 ]] || fail 'the kit install for the stalled listing failed'
-: >"$EVENTS"
-started=$(date +%s)
-STATUS=0
-in_env DOTFILES_PAYLOAD_TIMEOUT=3 sh "$STALLED/scripts/commands/payloads-sync.sh" --now kit >"$OUT" 2>"$ERR" || STATUS=$?
-elapsed=$(($(date +%s) - started))
-[[ "$elapsed" -lt 7 ]] || fail "a stalled release listing held the run for ${elapsed}s"
-[[ "$STATUS" == 0 ]] || fail 'the update after a stalled listing failed'
-expect_text "$ERR" "kit: cannot list the releases at http://127.0.0.1:$(cat "$TEST_TMP/port")/coding-agent-kit.git (within 3s)"
-expect_events 'kit-update [--update]'
 kill "$STALL"
 wait "$STALL" 2>/dev/null || :
 STALL=
@@ -450,11 +379,8 @@ FAKE_PYMOL_STATUS=1 now pymol
 read -r here <"$EVENTS.pymol-dir"
 [[ "$STATUS" == 1 && -n "$here" && ! -e "$here" ]] || fail 'a failed installer left its staging directory behind'
 
-# Every installer runs in /, a download as well as an installed script (the
-# kit's update), never in the caller's working directory, which may be a
-# shared one (a shell started in /tmp) or hold a project's json.py:
-# awesome-skills' remote bootstrap runs python3 -c, which imports from its
-# working directory first.
+# Run every installer in /, outside the caller's working directory, which
+# might be shared or hold a json.py that a child Python might import.
 new_home
 mkdir "$TEST_TMP/caller"
 printf 'planted\n' >"$TEST_TMP/caller/json.py"
@@ -466,16 +392,21 @@ for item in kit pymol skills; do
     read -r cwd <"$EVENTS.$item-cwd" || fail "the $item fake recorded no working directory"
     [[ "$cwd" == / ]] || fail "$item's download ran in $cwd, not in /"
 done
+# Give a fixture item a distinct unix-update row to exercise local scripts.
+# The shipping payloads use the same download for install and update.
+cp "$FIXTURE/config/payloads.tsv" "$TEST_TMP/original.tsv"
+printf 'pymol\tunix-update\tpayload_script sh "$HOME/local-update.sh"\n' >>"$FIXTURE/config/payloads.tsv"
+printf '%s\n' 'record-cwd local' >"$HOME_DIR/local-update.sh"
 pushd "$TEST_TMP/caller" >/dev/null
-now kit
+now pymol
 popd >/dev/null
-[[ "$STATUS" == 0 && "$(cat "$EVENTS.kit-cwd")" == / ]] || fail "the kit's installed update ran in $(cat "$EVENTS.kit-cwd"), not in /"
+mv "$TEST_TMP/original.tsv" "$FIXTURE/config/payloads.tsv"
+[[ "$STATUS" == 0 && "$(cat "$EVENTS.local-cwd")" == / ]] || fail 'an installed update must run in /'
 rm -r "$TEST_TMP/caller"
 # Nor in its staging directory: that lies in TMPDIR, where another user can
 # create TMPDIR/.git, and git looks for a repository by walking up from its
-# working directory, as the kit's installer's git ls-remote outside any
-# repository does. The plant has this user as owner here, which stands for a
-# host whose safe.directory is *.
+# working directory. The planted repository belongs to the test user,
+# which stands for a host whose safe.directory is *.
 if PATH=/usr/bin:/bin git --version >/dev/null 2>&1; then
     new_home
     PATH=/usr/bin:/bin git -c init.defaultBranch=main init -q -- "$TEST_TMP/plant"

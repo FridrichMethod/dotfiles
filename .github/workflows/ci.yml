@@ -24,11 +24,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      # The real coding-agent-kit release config/payloads.tsv selects (its
-      # newest), installed by the payload hook's own command into a home of
-      # its own, for the AI integration cases that need an installed kit
-      # (DOTFILES_TEST_KIT_HOME; they skip without it). The network is fine in
-      # this step, never in a test. A failed install fails the job.
+      # Install the real coding-agent-kit from main into an isolated home.
+      # The offline integration tests use DOTFILES_TEST_KIT_HOME to check
+      # the launchers, their installed commit and the helper paths.
       - name: Install the real coding-agent-kit
         run: |
           HOME="$RUNNER_TEMP/kit-home" ./dotfiles payloads sync kit

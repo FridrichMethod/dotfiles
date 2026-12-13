@@ -30,6 +30,7 @@ usage() {
         doctor)
             printf '%s\n' \
                 'Usage: dotfiles doctor [OPTIONS]' \
+                'The payloads check verifies installation offline. Use dotfiles payloads sync to update.' \
                 '  --host HOST       Select a host; otherwise use the home chezmoi config' \
                 '  --platform NAME   Check a platform without a host overlay (Unix only)' \
                 '  --tier LIST|all   Select comma-separated tool tiers' \
@@ -43,6 +44,7 @@ usage() {
         setup)
             printf '%s\n' \
                 'Usage: dotfiles setup [OPTIONS]' \
+                'Run dotfiles payloads sync separately to install or update payloads from main.' \
                 '  --host HOST       Select a host; otherwise use the home chezmoi config' \
                 '  --tier LIST|all   Select comma-separated tool tiers' \
                 '  --check           Plan offline without writes; exit 3 if work remains' \
@@ -61,6 +63,7 @@ usage() {
             ;;
         'payloads sync')
             printf '%s\n' 'Usage: dotfiles payloads sync [ITEM...]' \
+                'Install or update the selected items from the latest commit on main.' \
                 'Omit ITEM to use backend defaults. Maintenance blocks execution.' \
                 '  -h, --help        Show this help'
             ;;

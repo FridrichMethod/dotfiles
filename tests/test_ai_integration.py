@@ -31,7 +31,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 KIT_HOME = Path(os.environ["DOTFILES_TEST_KIT_HOME"]) if os.environ.get("DOTFILES_TEST_KIT_HOME") else None
 SOURCE = KIT_HOME / ".local" if KIT_HOME else None
-# The installed release, whose bin/ the launcher links point into.
+# The installed tree, whose bin/ the launcher links point into.
 KIT = SOURCE and (SOURCE / "bin/codex-as").resolve().parents[1]
 needs_kit = unittest.skipUnless(KIT_HOME, "no installed coding-agent-kit (DOTFILES_TEST_KIT_HOME)")
 SHELLS = [shutil.which(name) for name in ("bash", "zsh") if shutil.which(name)]
@@ -69,7 +69,7 @@ class IsolatedHome(unittest.TestCase):
         self.command_bin = self.home / ".local/bin"
         self.command_bin.mkdir(parents=True)
         # Linked as the kit's installer links it: the launcher finds its
-        # release, and so its lib/, through the link; a copy would stand alone.
+        # tree, and so its lib/, through the link. A copy would stand alone.
         if KIT_HOME:
             (self.command_bin / "codex-as").symlink_to(SOURCE / "bin/codex-as")
         self.cwd = self.base / "current working directory"
@@ -95,6 +95,21 @@ class IntegrationIsolation(unittest.TestCase):
                 self.assertNotIn("_CODING_AGENT_KIT_FUTURE_OPTION", fixture.env)
             finally:
                 fixture.doCleanups()
+
+
+@needs_kit
+@unittest.skipIf(os.name == "nt", "coding-agent-kit is Unix only")
+class ManagedKit(IsolatedHome):
+    def test_launchers_report_the_same_main_commit(self):
+        versions = []
+        for launcher in ("codex-as", "claude-as"):
+            result = subprocess.run([SOURCE / "bin" / launcher, "--version"], cwd=self.cwd, env=self.env,
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            versions.append(result.stdout.strip())
+        self.assertEqual(versions[0], versions[1])
+        self.assertRegex(versions[0], r"^coding-agent-kit \d+\.\d+\.\d+ "
+                                       r"\(managed main-[a-f0-9]{40}(?:[a-f0-9]{24})?, channel main\)$")
 
 
 class CodexAs(IsolatedHome):

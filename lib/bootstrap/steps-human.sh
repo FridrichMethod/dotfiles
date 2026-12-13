@@ -361,15 +361,15 @@ step_H7_payloads_check() {
     [ "${result%%"$BOOTSTRAP_TAB"*}" = ok ]
 }
 
-# Payload installs are person-run through the helper-selected checkout's
-# public frontend. A configured home may also use its installed launcher.
+# A person runs the selected checkout's public frontend to sync from main.
+# A configured home may also use its installed launcher.
 # Refused source resolution leaves notes only; no config preserves ROOT.
 step_H7_payloads_plan() {
     local source
     steps_block_begin H7-payloads judgment
     printf '%s\n' \
         '# coding-agent-kit, PyMOLScripts and awesome-skills install and update only when a person runs them, through their own installers (config/payloads.tsv); no login installs or refreshes them' \
-        "# each is an unpinned download of its repo's main install script from raw.githubusercontent.com/FridrichMethod; the kit then follows $(steps_payload_kit_release)"
+        '# each follows the latest commit on main and downloads its installer from raw.githubusercontent.com/FridrichMethod'
     if ! source=$(bootstrap_payload_source "$STEPS_ROOT"); then
         printf '%s\n' "# maintenance is active, or this checkout cannot resolve this home's ~/.config/chezmoi/chezmoi.toml (the doctor's chezmoi-config row says which); once neither holds, rerun this setup command"
         steps_block_end
@@ -388,27 +388,6 @@ step_H7_payloads_plan() {
     fi
     printf '%s payloads sync\n' "$(steps_quote "$source/dotfiles")"
     steps_block_end
-}
-
-# steps_payload_kit_release: the releases the kit channel row of
-# config/payloads.tsv selects: its newest release (channel newest) or the
-# newest patch release of a MAJOR.MINOR channel.
-steps_payload_kit_release() {
-    local line channel='?'
-    if [ -r "$STEPS_ROOT/config/payloads.tsv" ]; then
-        while IFS= read -r line || [ -n "$line" ]; do
-            case $line in
-                "kit${BOOTSTRAP_TAB}channel$BOOTSTRAP_TAB"*)
-                    channel=${line#"kit${BOOTSTRAP_TAB}channel$BOOTSTRAP_TAB"}
-                    break
-                    ;;
-            esac
-        done <"$STEPS_ROOT/config/payloads.tsv"
-    fi
-    case $channel in
-        newest) printf '%s\n' 'its newest release' ;;
-        *) printf 'the newest patch release of channel %s\n' "$channel" ;;
-    esac
 }
 
 # --- H7-doctor (judgment, reminder) ----------------------------------------

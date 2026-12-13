@@ -17,16 +17,14 @@ internal payload backend, `scripts/commands/payloads-sync.sh` (Unix) or
 [`config/payloads.tsv`](../config/payloads.tsv) names them. No login, profile
 or schedule installs or refreshes them.
 
-There is no submodule, no bump workflow and no pin on the dotfiles side. The
-kit follows its newest release: `config/payloads.tsv` declares `kit channel
-newest`, so each run reads the kit's newest `vX.Y.Z` tag and passes that
-release's `MAJOR.MINOR` channel ([channel newest](#channel-newest));
-PyMOLScripts and awesome-skills install from their `main`. What each repository installs, its options and its
-own state are in its README; this file covers only how dotfiles calls them.
+By default each sync follows the latest commit on each selected repository's
+`main` branch. An untagged commit is eligible as soon as it reaches `main`.
+Dotfiles has no submodules, version pins or bump workflows for payloads.
+Each repository's README documents what it installs and the state it keeps.
 
 | Item | Repository | Unix | Native Windows |
 | --- | --- | --- | --- |
-| `kit` | coding-agent-kit | a managed install of its newest release: `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and the four helpers in `~/.claude/coding-agent-kit/` | nothing: the kit is not available there (it has no `windows-*` rows) |
+| `kit` | coding-agent-kit | a managed install from `main` with `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and the four helpers in `~/.claude/coding-agent-kit/` | nothing: the kit is not available there (it has no `windows-*` rows) |
 | `pymol` | PyMOLScripts | `~/.pymolrc` and `~/.pymolrc.py` | the same two files in `$HOME` |
 | `skills` | awesome-skills | its skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
 
@@ -42,24 +40,22 @@ oh-my-zsh runs `compinit`, so the kit's zsh completions load.
 
 ## config/payloads.tsv
 
-The one place that names the three repositories: their download URLs, the
-paths that show an install, the install and update commands, and the kit
-channel. Rows are `ITEM<TAB>FIELD<TAB>VALUE`; lines starting with `#` are
-comments, and the first row of an item and field wins. The fields are exactly
-those below; `tests/payload-update.sh` fails on any other.
+The manifest lists the download URLs, the probes that detect an install,
+the commands to run and which platforms support each item. Each row is
+`ITEM<TAB>FIELD<TAB>VALUE`. Lines starting with `#` are comments.
+The first row for an item and field wins. `tests/payload-update.sh`
+rejects duplicate rows and unknown fields.
 
 | Field | Meaning |
 | --- | --- |
-| `channel` | `kit` only: `newest`, the channel of the kit's newest release at each run, or a `MAJOR.MINOR` channel, which holds the kit on that line ([channel newest](#channel-newest)) |
-| `releases` | `kit` only: the kit's git repository, whose `vX.Y.Z` tags are its releases; read only for channel `newest` |
 | `unix-probe`, `windows-probe` | succeeds once the item is installed; until then the backend runs its install command, after that its update command |
 | `unix-install`, `windows-install` | the first-install command; an item without a `windows-install` row (the kit) is not available on native Windows: it is no default item there, and a run that names it says so (exit 0) |
-| `unix-update`, `windows-update` | the update command; without one the install command runs again, which is the update for PyMOLScripts and awesome-skills |
+| `unix-update`, `windows-update` | optional update command. All three items reuse the install command for updates. |
 | `person-status` | an exit status with which the repo stops for a person, whose message names what to do; the backend words such a failure as one that waits for a person. `3` for both: PyMOLScripts at a locally edited `~/.pymolrc` or `~/.pymolrc.py`, which it leaves alone (see [the hook](#unix)); awesome-skills where it will not go on alone: an interrupted update it cannot undo because a file it would restore was edited since, an update that would remove many installed skills at once, a Codex skill folder that would pass 1,990 entries, or a Codex folder layout it cannot use; its message names the command to run, such as `--restore` |
 
-`unix-*` values are POSIX `sh` and `windows-*` values PowerShell 7, evaluated
-by the backend (the sh one with the kit channel in `$channel`, empty when
-channel `newest` cannot be read) and with one helper:
+The Unix backend evaluates `unix-*` entries in POSIX `sh`. The Windows
+backend evaluates `windows-*` entries in PowerShell 7. Each backend provides
+one installer helper.
 
 - `payload_script INTERPRETER SOURCE [ARG...]` (sh) and
   `Invoke-DotfilesPayloadScript SOURCE [ARG...]` (PowerShell, which runs the
@@ -100,8 +96,8 @@ channel `newest` cannot be read) and with one helper:
   internal implementation to choose a neutral starting directory.
   Nor does it run in its download
   directory, whose parent may be shared: git looks for a repository from
-  its working directory upwards, so the kit's `git ls-remote`, run outside
-  any repository, would read a `/tmp/.git` another user made wherever
+  its working directory upwards, so a Git command started outside
+  any repository could read a `/tmp/.git` another user made wherever
   `safe.directory = *` turns git's ownership check off (no host sets the
   wildcard; lab-ubuntu's `.gitconfig_local` lists its shared repositories
   one by one). On Unix `/` ends that walk, since only root can
@@ -112,32 +108,23 @@ channel `newest` cannot be read) and with one helper:
   installer starts in; git that an installer runs from another directory is
   that repository's to guard.
 
-Every URL is under `https://raw.githubusercontent.com/FridrichMethod/`, or
-`https://github.com/FridrichMethod/` for the kit's releases row:
-`tests/payload-update.sh` points those prefixes at `file://` fakes and a
-local git repository and fails on any other URL, so a test can never reach
-the network.
+Every installer URL starts with `https://raw.githubusercontent.com/FridrichMethod/`.
+The payload tests redirect that prefix to local `file://` fixtures and fail
+if any other remote URL remains.
 
-### Channel newest
+### Following main
 
-With `kit channel newest`, each run that installs or updates the kit first
-lists the tags of the `releases` row with `git ls-remote --tags`, started in
-`/` for the reason above. Only `vX.Y.Z` tags whose numbers have no leading
-zero count, as the kit reads them, compared as numbers; the newest one's
-`MAJOR.MINOR` becomes `$channel`. The install row then runs the kit's
-bootstrap with `--managed --channel MAJOR.MINOR` and the update row runs
-`--update --channel MAJOR.MINOR`: a host's managed root remembers its
-channel and a plain `--update` keeps it, while a run that names another
-channel switches to that channel's newest release, so an installed host
-takes a new minor at its next `sync-payloads kit`. The listing is bounded
-like a download: git's `http.lowSpeedTime` ends a stall after
-`DOTFILES_PAYLOAD_TIMEOUT` seconds, and an existing `timeout` or `gtimeout`
-bounds the whole call. When git is missing, the listing fails or it has no
-release, the run warns and `$channel` stays empty, so the kit chooses: a
-first install takes the channel of its newest release, an update keeps the
-installed one. A failed listing counts as a failed download, so the run
-tries no later download. A `MAJOR.MINOR` channel row instead holds the kit
-on that line and lists nothing.
+On Unix, both a fresh install and an update download coding-agent-kit's
+`main/install.sh` and run it with `--managed --channel main`. This explicit
+choice lets the kit migrate an existing installation even when its installed
+script only understands numeric release channels. The kit resolves the branch
+tip under its own lock and switches the managed `current` link. A failed
+download fails the update and leaves the installed kit alone. Dotfiles never
+falls back to a tag or to an installed copy of the script.
+
+PyMOLScripts and awesome-skills use their `main` installers and follow
+`main` by default. The [installer overrides](#knobs) still reach each
+repository's installer.
 
 ## The hook
 
@@ -269,7 +256,7 @@ Never elevate payload installation.
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `DOTFILES_PAYLOAD_ITEMS` | `kit pymol skills` (native Windows: `pymol skills`, the items with a `windows-install` row) | the items a run without arguments installs or updates and the doctor's `payloads` row checks, separated by spaces; set but empty selects none; on native Windows a named item without a `windows-install` row (the kit) is left out |
-| `DOTFILES_PAYLOAD_TIMEOUT` | `60` | the bound, in seconds, of each download of an installer script and of the kit's release listing |
+| `DOTFILES_PAYLOAD_TIMEOUT` | `60` | the bound in seconds for each installer script download |
 
 Set them in the environment your terminals and ssh sessions start with: every
 rc file in this repository is tracked, so there is no local file to set them
@@ -300,7 +287,7 @@ lock: concurrent runs converge.
 
 - The doctor's `payloads` row (tier `ai`, step
   [H7-payloads](bootstrap.md#h7-payloads-payload-repos)) runs each selected
-  item's probe and, once the kit's passes, checks that the three helpers are
+  item's probe and, once the kit's passes, checks that the three Claude helpers are
   in `~/.claude/coding-agent-kit/`; `.\dotfiles.ps1 doctor` checks only the items with
   a `windows-install` row, so neither the kit nor its helpers, and names an
   item the file does not know. Missing items end with public payload advice.
@@ -330,49 +317,26 @@ lock: concurrent runs converge.
 
 ## Trust
 
-Each install command downloads its repository's `main` install script, an
-unpinned branch head, over https from raw.githubusercontent.com. The kit's `main` script only bootstraps: it
-installs and then runs the code of a release of the channel the backend
-passes, and later updates run that release's own installer. A new kit
-release, a new minor included, therefore reaches a host the next time a
-person runs `sync-payloads kit` there, checked only by the kit's own CI and
-release process. Dotfiles' `ci.yml` installs the real kit's newest release
-in its Linux and macOS jobs on every push and runs the cases that need it
-([testing.md](testing.md)), which shows a breaking release only after it was
-released.
+Sync executes code from the head of each repository's `main` branch.
+Downloads use HTTPS and have no pinned digest. A change on `main` can
+reach a host at its next explicit sync even if there is no release tag.
+A host keeps its installed copy between runs.
 
-## A breaking kit release
+The Linux and macOS jobs in `ci.yml` install the kit from `main` into a
+temporary home through the same command. The [integration tests](testing.md)
+check launcher versions and commands, completions and the helper paths
+used by `settings.json` and `~/.codex/hooks.json`. They cover the commit
+installed in that CI run. A subsequent sync can select another commit.
 
-Channel `newest` takes every new kit minor release, which may break the
-kit's public contract while the kit is 0.x. This configuration depends on
-the helper paths in `settings.json` and `~/.codex/hooks.json`, the completion
-directory in `.zshrc` and the public launcher/install commands it calls.
-Test entry points clear inherited kit variable prefixes through
-`tests/lib/environment.sh` and `.ps1`, without scanning the kit's
-implementation. When a kit release changes what this configuration uses,
-adapt it in a reviewed change, landed like any other (a `ci/**` branch, see
-AGENTS.md):
-
-1. Read the kit's CHANGELOG for the new line and adapt what it changed in this
-   repository: `settings.json`, `hooks.json`, `.zshrc`, the public
-   integration tests and the `kit` rows. Preserve shared test-environment
-   isolation.
-2. Push the branch: CI installs the real kit's newest release and runs the
-   installed-kit cases for the required helpers, launcher commands and
-   completion wiring. Extra upstream helpers or variable names are allowed.
-
-Until that change has landed, a `MAJOR.MINOR` channel row naming the last
-line this configuration works with holds every host there: an installed host
-on a newer line switches back to that line's newest release at its next
-`sync-payloads kit`. Set the row back to `newest` with the adapting change.
-A host keeps its installed release until a person runs `sync-payloads kit`
-there. A bad patch release is fixed forward in the kit, with a newer patch
-(never move a tag); hosts take it at their next `sync-payloads kit`.
+If an upstream change breaks the integration, fix the kit or adapt the
+affected consumers and manifest rows through the normal CI process. Keep
+the tests focused on the kit's public contract and preserve test environment
+isolation. Additional upstream helpers or variable names are allowed.
 
 ## Adapting to the repositories' interfaces
 
 The rows follow the repositories' published README interfaces. Recheck the
-commands, exit statuses and persistent probe paths when an upstream release
+commands, exit statuses and persistent probe paths when upstream
 changes them, including awesome-skills' Windows data root
 (`%LOCALAPPDATA%\awesome-skills`). Change the rows in `config/payloads.tsv`
 and their contract documentation together, in one reviewed change:
@@ -437,9 +401,9 @@ dotfiles adds:
 ```sh
 sync-payloads                                   # each item: install done or update done
 ./dotfiles doctor --host <host>                       # payloads ok
-ls ~/.claude/coding-agent-kit/                  # check-git-hooks.cjs notify.cjs statusline.cjs
+ls ~/.claude/coding-agent-kit/                  # check-git-hooks.cjs notify.cjs prune-codex-sessions.cjs statusline.cjs
 readlink ~/.local/bin/codex-as                  # a path in the kit's managed root, .../current/bin/codex-as
-codex-as --version                              # coding-agent-kit X.Y.Z (managed vX.Y.Z, channel X.Y)
+codex-as --version                              # coding-agent-kit X.Y.Z (managed main-<full-commit-id>, channel main)
 ls -l ~/.pymolrc ~/.pymolrc.py                  # regular files
 ```
 
