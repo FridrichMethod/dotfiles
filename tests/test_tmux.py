@@ -211,6 +211,8 @@ class TmuxConfiguration(unittest.TestCase):
         self.assertIn("COPY", self.option("status-left"))
         self.assertIn("ZOOM", self.option("status-left"))
         self.assertEqual(self.option("set-clipboard"), "on")
+        # An application that resets its cursor inherits the pane default.
+        self.assertEqual(self.tmux("display-message", "-p", "#{cursor-style}"), "blinking-bar")
         # Neovim reads Esc promptly and receives focus events.
         self.assertEqual(self.tmux("show-options", "-sqv", "escape-time"), "10")
         self.assertEqual(self.tmux("show-options", "-sqv", "focus-events"), "on")

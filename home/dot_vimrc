@@ -138,11 +138,19 @@ nnoremap <Leader>e :Ex<CR>
 set pastetoggle=<F2>
 
 " --- Mode-indicative cursor shapes (terminal & GUI) ---
-" Terminal Vim (DECSCUSR): 2=block, 4=underline, 6=bar
+" Terminal Vim (DECSCUSR): 2=block, 4=underline, 5=blinking bar, 6=bar
 if !has('gui_running')
   if exists('&t_SI') | let &t_SI = "\e[6 q" | endif
   if exists('&t_SR') | let &t_SR = "\e[4 q" | endif
   if exists('&t_EI') | let &t_EI = "\e[2 q" | endif
+  " t_EI runs only after Insert or Replace. Set the first Normal cursor
+  " on entry and return to a blinking bar on exit or suspension.
+  if exists('&t_ti') && !empty(&t_ti) && stridx(&t_ti, "\e[2 q") < 0
+    let &t_ti .= "\e[2 q"
+  endif
+  if exists('&t_te') && !empty(&t_te) && stridx(&t_te, "\e[5 q") < 0
+    let &t_te .= "\e[5 q"
+  endif
 endif
 
 " GUI Vim: fine control via 'guicursor' and GUI-only options

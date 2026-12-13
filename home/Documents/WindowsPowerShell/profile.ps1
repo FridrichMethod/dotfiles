@@ -53,3 +53,22 @@ if (Test-Path -LiteralPath (Join-Path $HOME 'miniconda3\Scripts\conda.exe')) {
     }
 }
 #endregion
+
+# Keep the console's own prompt and restore a blinking bar after a TUI.
+# Windows PowerShell 5.1 needs the literal ESC character for VT output.
+& {
+    $IsInteractive = -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected -and (Get-Module PSReadLine)
+    $IsAgentSession = [bool]($env:CURSOR_AGENT -or $env:GEMINI_CLI)
+    if ($IsInteractive -and -not $IsAgentSession) {
+        # Re-sourcing this profile must not wrap its own prompt again.
+        if ($Host.UI.SupportsVirtualTerminal -and $function:prompt.File -ne $PSCommandPath) {
+            $inner = $function:prompt
+            $function:global:prompt = {
+                param($ExitCode = $global:LASTEXITCODE)
+                & $inner
+                [Console]::Write("$([char]27)[5 q")
+                $global:LASTEXITCODE = $ExitCode
+            }.GetNewClosure()
+        }
+    }
+}

@@ -10,8 +10,8 @@
 local aug = vim.api.nvim_create_augroup("RestoreCursorOnExit", { clear = true })
 vim.api.nvim_create_autocmd("VimLeavePre", {
   group = aug,
-  command = "set guicursor=a:ver25",
-  desc = "Restore terminal cursor to a steady vertical bar",
+  command = "set guicursor=a:ver25-blinkwait500-blinkon500-blinkoff500",
+  desc = "Use a blinking bar on exit when the terminal has no cursor reset",
 })
 
 -- Reload the current file when Claude Code, Codex or git changed it on disk

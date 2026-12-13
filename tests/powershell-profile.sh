@@ -38,6 +38,10 @@ if shown:
     sys.exit(f'ERROR: {path} does not hide the built-in Windows Terminal profile stubs: {", ".join(shown)}')
 if 'Windows.Terminal.PowershellCore' in settings.get('disabledProfileSources', []):
     sys.exit(f'ERROR: {path} disables Windows.Terminal.PowershellCore')
+defaults = settings['profiles']['defaults']
+for profile in [defaults, *settings['profiles']['list']]:
+    if profile.get('cursorShape', defaults.get('cursorShape')) != 'bar' or not profile.get('cursorBlinking', True):
+        sys.exit(f"ERROR: Windows Terminal must allow a blinking bar in {profile.get('name', 'defaults')}")
 print('windows-terminal-settings=PASS')
 PY
 

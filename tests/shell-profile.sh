@@ -541,7 +541,8 @@ fi
 # killed by a dropped ssh session leaves on. Under a pseudo terminal
 # (util-linux script) the registered precmd hooks write the mouse, focus and
 # cursor resets, plus, only under TERM=xterm-kitty, the alternate screen exit
-# between keyboard stack pops for both screens.
+# between keyboard stack pops for both screens. Restore the blinking bar
+# last so a screen switch cannot bring back the editor's block cursor.
 # TERM=dumb, a stdout that is no terminal (Powerlevel10k's capture file at
 # the first prompt) and an agent session get nothing; sourcing ~/.zshrc
 # again registers no second hook.
@@ -557,10 +558,12 @@ if mode_zsh=$(command -v zsh) && script --version 2>/dev/null | grep -q util-lin
     mode_hooks='for f in $precmd_functions; do $f; done'
     # shellcheck disable=SC2016
     mode_count='source ~/.zshrc; print -r -- ${#${(M)precmd_functions:#_dotfiles_reset_term_modes}}'
-    for mode_case in xterm kitty dumb redirected agent resourced; do
-        mode_term=xterm-256color mode_agent='' mode_cmd=$mode_hooks mode_expected=$mode_reset
+    for mode_case in xterm kitty tmux linux dumb redirected agent resourced; do
+        mode_term=xterm-256color mode_agent='' mode_cmd=$mode_hooks mode_expected="$mode_reset^[[5 q"
         case $mode_case in
-            kitty) mode_term=xterm-kitty mode_expected="$mode_reset^[[<99u^[[?1049l^[[<99u" ;;
+            kitty) mode_term=xterm-kitty mode_expected="$mode_reset^[[<99u^[[?1049l^[[<99u^[[5 q" ;;
+            tmux) mode_term=tmux-256color ;;
+            linux) mode_term=linux mode_expected=$mode_reset ;;
             dumb) mode_term=dumb mode_expected='' ;;
             redirected) mode_cmd="$mode_hooks >\$MODE_FILE" mode_expected='' ;;
             agent) mode_agent=1 mode_expected='' ;;
@@ -596,6 +599,52 @@ if mode_zsh=$(command -v zsh) && script --version 2>/dev/null | grep -q util-lin
     if [ "$out" != modes=3 ]; then
         printf 'FAIL frozen tty after a killed raw-mode program: got [%s], expected [modes=3]\n' "$out" >&2
         mode_failures=$((mode_failures + 1))
+    fi
+fi
+
+# Read two real Bash prompts around a command that leaves a steady block.
+# Bash writes prompts to stderr. Check its redirected stream as well.
+if script --version 2>/dev/null | grep -q util-linux; then
+    bash_home=$TEST_TMP/bash-prompt
+    mkdir "$bash_home"
+    ln -s "$REPO_ROOT/home/dot_profile" "$bash_home/.profile"
+    ln -s "$REPO_ROOT/home/dot_bashrc" "$bash_home/.bashrc"
+    printf '%s\n' "printf '\\033[2 q'" exit >"$bash_home/input"
+    for mode_case in xterm tmux linux dumb agent redirected; do
+        mode_term=xterm-256color mode_agent='' mode_expected='^[[2 q'
+        # shellcheck disable=SC2016
+        mode_cmd='"$MODE_BASH" --noprofile -i'
+        case $mode_case in
+            xterm | tmux)
+                if [ "$mode_case" = tmux ]; then mode_term=tmux-256color; fi
+                mode_expected='^[[5 q^[[2 q^[[5 q'
+                ;;
+            linux | dumb) mode_term=$mode_case ;;
+            agent) mode_agent=1 ;;
+            redirected) mode_cmd="$mode_cmd 2>\"\$HOME/err\"" ;;
+        esac
+        : >"$bash_home/err"
+        env -i HOME="$bash_home" PATH=/usr/bin:/bin TERM="$mode_term" GEMINI_CLI="$mode_agent" MODE_BASH="$BASH" \
+            script -qec "$mode_cmd" /dev/null <"$bash_home/input" >"$bash_home/out"
+        out=$(grep -aho $'\033\\[[0-9] q' "$bash_home/out" "$bash_home/err" | tr -d '\n' | cat -v) || :
+        if [ "$out" != "$mode_expected" ]; then
+            printf 'FAIL Bash prompt cursor (%s): got [%s], expected [%s]\n' "$mode_case" "$out" "$mode_expected" >&2
+            mode_failures=$((mode_failures + 1))
+        fi
+    done
+
+    # Terminal Vim must start with a block even before the first Insert
+    # transition. Capture entry and exit without any intervening mode change.
+    if mode_vim=$(command -v vim) && env -i HOME="$bash_home" PATH=/usr/bin:/bin "$mode_vim" --version | grep -F '+cursorshape' >/dev/null; then
+        ln -s "$REPO_ROOT/home/dot_vimrc" "$bash_home/.vimrc"
+        # shellcheck disable=SC2016
+        out=$(env -i HOME="$bash_home" PATH=/usr/bin:/bin TERM=xterm-256color MODE_VIM="$mode_vim" \
+            script -qec '"$MODE_VIM" -Nu "$HOME/.vimrc" --noplugin -i NONE -n -c "qa!"' /dev/null </dev/null |
+            grep -ao $'\033\\[[0-9] q' | tr -d '\n' | cat -v) || :
+        if [ "$out" != '^[[2 q^[[5 q' ]; then
+            printf 'FAIL Vim entry and exit cursor: got [%s]\n' "$out" >&2
+            mode_failures=$((mode_failures + 1))
+        fi
     fi
 fi
 

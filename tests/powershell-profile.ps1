@@ -315,7 +315,7 @@ Assert-True ($null -ne $wrapper -and $zoxide.Count -eq 1 -and $wrapper.Extent.St
     $guardBody -and [object]::ReferenceEquals($wrapper.Parent, $guardBody)) "one prompt wrapper, a statement of the interactive guard, follows zoxide init ($($wrappers.Count) wrappers)"
 $vtGate = '$Host.UI.SupportsVirtualTerminal'
 $zshReset = [regex]::Match([IO.File]::ReadAllText($zshrc), "print -rn -- \`$'((?:\\e\[\?[0-9]+[hl])+)'")
-$expectedReset = $zshReset.Groups[1].Value.Replace('\e', [string][char]27)
+$expectedReset = $zshReset.Groups[1].Value.Replace('\e', [string][char]27) + "`e[5 q"
 Assert-True ($zshReset.Success -and $null -ne $wrapper -and
     [regex]::Matches($wrapper.Extent.Text, [regex]::Escape($vtGate)).Count -eq 1) "the wrapper tests $vtGate once and ~/.zshrc lists its mode resets"
 if ($wrapper -and $zshReset.Success) {
@@ -557,6 +557,33 @@ foreach ($floorCase in @(
 Remove-Item -LiteralPath Function:\Invoke-FloorRunspace, Function:\Get-Unguarded, Function:\Format-Unguarded, Function:\Test-FloorGuard
 
 Write-Output '--- Windows PowerShell 5.1 compatibility'
+# Exercise the legacy prompt independently of the PowerShell 7 theme.
+$legacyGuards = @(Get-IfStatements $parsed51.Ast $guardText)
+Assert-True ($legacyGuards.Count -eq 1) 'the 5.1 prompt uses the interactive, non-agent guard'
+if ($legacyGuards.Count -eq 1) {
+    $console = [Console]::Out
+    foreach ($case in @(
+            @($true, $false, '$true', "`e[5 q"), @($true, $false, '$false', ''),
+            @($false, $false, '$true', ''), @($true, $true, '$true', ''))) {
+        $IsInteractive, $IsAgentSession, $vt, $want = $case
+        function global:prompt { $global:LASTEXITCODE = 0; 'PS> ' }
+        $expectedStatus = if ($want) { 3 } else { 0 }
+        # Give the script block the profile's file identity for a reload.
+        $replay = [System.Management.Automation.Language.Parser]::ParseInput(
+            $legacyGuards[0].Extent.Text.Replace($vtGate, $vt), $profile51, [ref]$null, [ref]$null).GetScriptBlock()
+        & $replay
+        & $replay
+        $written = [IO.StringWriter]::new()
+        [Console]::SetOut($written)
+        try {
+            $global:LASTEXITCODE = 3
+            $rendered = prompt
+        }
+        finally { [Console]::SetOut($console) }
+        Assert-True ($global:LASTEXITCODE -eq $expectedStatus -and $rendered -ceq 'PS> ' -and $written.ToString() -ceq $want) "5.1 prompt cursor and exit code with interactive=$IsInteractive agent=$IsAgentSession VT=$vt"
+    }
+    Remove-Item -LiteralPath Function:\prompt
+}
 $modern = @($parsed51.Ast.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.TernaryExpressionAst] -or

@@ -289,14 +289,15 @@ if ($IsInteractive -and -not $IsAgentSession) {
     # After the inner prompt it also turns off the terminal modes a TUI
     # (Claude Code, Codex) killed by a dropped ssh session leaves on, as
     # ~/.zshrc does before each prompt: mouse tracking (1000, 1002, 1003;
-    # encodings 1006, 1015), focus reports (1004) and a hidden cursor.
+    # encodings 1006, 1015) and focus reports (1004). Show a blinking bar
+    # even if the last program left a block cursor.
     # Otherwise every mouse move types SGR reports such as [<35;97;7M into
     # the prompt. These are the sequences such a TUI writes when it exits
     # cleanly, and only where the host supports VT output.
     $function:global:prompt = & {
         $inner = $function:prompt
         $reset = if ($Host.UI.SupportsVirtualTerminal) {
-            "`e[?1000l`e[?1002l`e[?1003l`e[?1006l`e[?1015l`e[?1004l`e[?25h"
+            "`e[?1000l`e[?1002l`e[?1003l`e[?1006l`e[?1015l`e[?1004l`e[?25h`e[5 q"
         }
         {
             param($ExitCode = $global:LASTEXITCODE)

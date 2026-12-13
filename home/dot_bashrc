@@ -69,6 +69,13 @@ case "$TERM" in
     *) ;;
 esac
 
+# Restore a blinking bar at each prompt without changing PROMPT_COMMAND.
+# Readline prints PS1 on stderr and counts only text outside \[ and \].
+if [[ -t 0 && -t 1 && -t 2 && ${TERM:-dumb} != dumb && $TERM != linux &&
+    -z ${CURSOR_AGENT:-} && -z ${GEMINI_CLI:-} ]]; then
+    PS1+='\[\e[5 q\]'
+fi
+
 # enable color support of ls and also add handy aliases
 if [ -x /usr/bin/dircolors ]; then
     test -r ~/.dircolors && eval "$(dircolors -b ~/.dircolors)" || eval "$(dircolors -b)"

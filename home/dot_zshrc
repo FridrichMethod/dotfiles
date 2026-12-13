@@ -288,6 +288,11 @@ _dotfiles_reset_term_modes() {
     if [[ $TERM == xterm-kitty ]]; then
         print -rn -- $'\e[<99u\e[?1049l\e[<99u'
     fi
+    # Request a blinking bar after any screen switch. The Linux console
+    # uses a different cursor protocol.
+    if [[ $TERM != linux ]]; then
+        print -rn -- $'\e[5 q'
+    fi
 }
 # The resets stop new reports, not those the terminal sent before it read
 # them (a burst sent while ssh, its connection already gone, read nothing):

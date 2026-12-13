@@ -119,7 +119,7 @@ repos:
         entry: tests/shell-profile.sh
         language: script
         pass_filenames: false
-        files: ^(home/dot_(profile|aliases|zshrc)|home/dot_oh-my-zsh/custom/(nvm|fzf-tab)\.zsh|dotfiles|scripts/commands/payloads-sync\.sh|lib/chezmoi-guard\.sh|tests/shell-profile\.sh)$|^tests/lib/environment\.(sh|ps1)$
+        files: ^(home/dot_(profile|aliases|bashrc|zshrc|vimrc)|home/dot_oh-my-zsh/custom/(nvm|fzf-tab)\.zsh|dotfiles|scripts/commands/payloads-sync\.sh|lib/chezmoi-guard\.sh|tests/shell-profile\.sh)$|^tests/lib/environment\.(sh|ps1)$
       - id: tmux-config
         name: tmux plugin bootstrap and offline configuration
         entry: tests/tmux.sh

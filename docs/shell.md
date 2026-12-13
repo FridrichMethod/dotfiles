@@ -116,6 +116,34 @@ nothing, so `module purge` holds in subshells, and a zsh without `MODULEPATH`
 stays without modules. Startup prints nothing unless the load fails; Lmod then
 reports it once for that login.
 
+## Terminal cursor
+
+The shell prompt uses a blinking vertical bar. Vim and Neovim show a block
+in Normal mode, a bar in Insert mode and an underline in Replace mode.
+Terminal Vim sets the block when entering its alternate screen, before the
+first mode change, and restores the blinking bar when leaving it.
+
+- kitty and WezTerm use a 500 ms blink interval. kitty keeps blinking while
+  idle and leaves the cursor shape to the shell (`shell_integration no-cursor`).
+  An unfocused kitty window retains the shape and pauses blinking.
+- Windows Terminal profiles inherit `cursorShape` set to `bar`. Windows
+  controls the blink rate.
+- tmux uses `cursor-style blinking-bar` as the pane default. When an
+  application resets the cursor, tmux can select a block even if the outer
+  terminal starts with a bar. The explicit pane default covers this reset.
+
+After a full-screen program or an SSH session returns, zsh requests a
+blinking bar (`CSI 5 q`) at the end of its terminal reset, after any kitty
+screen switch. Bash includes the request in the nonprinting part of `PS1`,
+leaving `PROMPT_COMMAND` intact. The request works over SSH without detecting
+the local emulator. Both shells skip it in agent sessions, on a dumb
+terminal and on the Linux virtual console. Bash requires terminal stdin,
+stdout and stderr. PowerShell 7 and Windows PowerShell 5.1 send the request
+from their interactive, non-agent prompts on hosts with VT support.
+
+New shells and tmux servers read the deployed files. To update just the
+cursor default in a running server, run `tmux set -g cursor-style blinking-bar`.
+
 ## PowerShell profile and prompt
 
 The installed `dotfiles.ps1` command does not depend on interactive profile
@@ -452,12 +480,10 @@ LazyVim requires Neovim 0.11.2 or newer built with LuaJIT. An older `nvim`
 first on PATH, such as Ubuntu's 0.9 package in `/usr/bin`, prints LazyVim's
 version message and quits without opening the file, and the doctor checks only
 that `nvim` is present ([version floors](dependencies.md#version-floors)).
-`lua/config/autocmds.lua` adds a `VimLeavePre` autocmd that sets a
-vertical-bar cursor before exit. Neovim's own exit sequence then resets the
-cursor to the terminal's configured default, which is a bar in every
-configured terminal (kitty `cursor_shape beam`, WezTerm `BlinkingBar`, Windows
-Terminal `"cursorShape": "bar"`), so the autocmd matters only where that reset
-is missing.
+The `VimLeavePre` autocmd in `lua/config/autocmds.lua` requests a blinking
+bar as a fallback for terminals without a cursor reset. Neovim can send a
+reset after this autocmd, so [the shell prompt](#terminal-cursor) sets the
+shape again once the editor has exited.
 `stylua.toml` keeps LazyVim's 2-space Lua style for the StyLua pre-commit hook
 and the rendered-output test; `.wezterm.lua` keeps StyLua's defaults.
 
