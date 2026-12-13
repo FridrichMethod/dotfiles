@@ -261,6 +261,17 @@ CPU/RAM jobs forward to tmux-cpu with a private 0700 cache under
 Unsafe, foreign or symlinked cache paths hide the optional metrics without
 changing the shell's TMPDIR or following shared temporary-file symlinks.
 
+The tmux status line shows the window name (`#W`). Codex's `/title` command
+controls the terminal title, which tmux stores as the pane title (`#T`).
+To compare them with the Codex pane active, press `Ctrl-b`, then `:`, type
+`display-message 'window=#W pane=#T'` and press `Enter`.
+
+By default, tmux leaves the outer terminal's title alone. To send it the
+active pane's title for this session, run `set-option set-titles-string '#T'`
+and `set-option set-titles on` separately at the tmux command prompt.
+The window name stays the same. Use `set-option set-titles off` to stop
+forwarding titles.
+
 The Escape delay is 10 ms and focus events reach the programs in a pane, so
 Neovim reads Esc followed by a key as two keys, not as Alt+key, and reloads
 files that changed while its pane had no focus.
