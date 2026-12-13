@@ -189,13 +189,14 @@ Keep these checks confined to the console created for this run:
    hashes and copied artifacts. Confirm no probe task, process or temporary
    directory remains.
 
-The procedure passes on win with PowerShell 7.6.9, PSReadLine 2.4.5 and
-oh-my-posh 32.0.0: every check above holds, and CompletionPredictor and
-Microsoft.WinGet.CommandNotFound load through the normal idle hook. Rerun it
-after a change to that profile or to the update hook it runs; until then the
-change has fixture and CI evidence only. The procedure is evidence for
-the existing home's console, not fresh-machine acceptance, which is the
-separate [bootstrap gate](bootstrap.md#acceptance-checklist).
+The procedure passes on win with PowerShell 7.6.11, PSReadLine 2.4.5 and
+the oh-my-posh 33.4.2 package. The console supports VT output, and the
+prompt requests a blinking bar. CompletionPredictor and
+Microsoft.WinGet.CommandNotFound load through the normal idle hook. Rerun
+this check after a change to the profile or its update hook. The check
+covers the existing console. Actual blinking depends on the terminal and
+the Windows cursor settings. Fresh machines have a separate
+[bootstrap gate](bootstrap.md#acceptance-checklist).
 
 ### Ordinary-token candidate checks
 
@@ -209,8 +210,9 @@ check is run by hand, deploys nothing, does not replace the console
 procedure above and is not fresh-machine acceptance. A run covers only the
 files of the candidate it tested.
 
-The check passes with PowerShell 7.6.9, Python 3.12 and oh-my-posh 32.0.0:
-both updater culture tests of `tests/test_chezmoi_update_windows.py` run
+The check passes with PowerShell 7.6.11, Python 3.12 and the oh-my-posh
+33.4.2 package. Both updater culture tests of
+`tests/test_chezmoi_update_windows.py` run
 without skips and pass, and the complete `tests/powershell-profile.ps1`
 suite passes without skips, including the history cases under all three
 cultures and the oh-my-posh prompt rendering. Rerun it after a change to
