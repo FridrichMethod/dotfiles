@@ -137,7 +137,7 @@ local = true
 unknown = false
 [features.multi_agent_v2]
 enabled = true
-max_concurrent_threads_per_session = 16
+max_concurrent_threads_per_session = 12
 [projects."/tmp/synthetic.project"]
 trust_level = "trusted"
 [unknown."literal.dot"]
@@ -154,6 +154,7 @@ name = "second"
             expected = tomllib.loads(initial)
             portable = tomllib.loads(PORTABLE.read_text(encoding="utf-8"))
             self.assertEqual(portable["model_context_window"], 1_000_000)
+            self.assertEqual(at_path(portable, THREAD_CAP), 24)
             for path, _kind in POLICY:
                 parent = expected
                 for key in path[:-1]:
