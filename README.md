@@ -372,12 +372,13 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   into mutable regular files with chezmoi's builtin JSON/TOML functions.
   Portable values win while credentials, host-only settings and runtime state
   stay local. Read [AI configuration](docs/ai-config.md) before policy edits.
-- &#x1F4BB; **Models stay local.** Claude model selection remains machine-local; its
-  effort, plugins, permissions and the auto-compact window (`auto` for the
-  1M-context models) are shared. Codex shares model and reasoning defaults,
-  requests a 1,000,000-token window up to the model's supported maximum, and
-  allows up to 24 concurrent threads per session, including the root agent.
-  Host-local profiles are preserved.
+- &#x1F4BB; **Model settings.** Claude model selection remains machine-local.
+  Its effort, plugins, permissions and auto-compact window (`auto` for the
+  1M-context models) are shared. Codex defaults to `gpt-6.3-astra` with
+  `persistent` reasoning effort and uses `xhigh` in Plan mode. It requests a
+  1,000,000-token window up to the model's supported maximum and allows up to
+  24 concurrent threads per session, including the root agent. Host-local
+  profiles are preserved.
 - &#x1F512; **Cluster access.** The global guides send agents to Sherlock and
   Marlowe through sherlock-kit's `shk`; the shared Claude permissions allow it,
   and no Claude or Codex rule asks before `ssh` to any host, the cluster aliases

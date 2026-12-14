@@ -119,7 +119,8 @@ class CodexConfigTests(unittest.TestCase):
 
     def test_round_trip_retains_unknown_types_and_exact_ownership(self):
         initial = '''# Canonical output intentionally replaces comments.
-model = "old"
+model = "gpt-6.2-astra"
+model_reasoning_effort = "xhigh"
 model_context_window = 272000
 model_auto_compact_token_limit = 180000
 local_mode = "old"
@@ -153,6 +154,8 @@ name = "second"
             source_before = snapshot(fixture.source)
             expected = tomllib.loads(initial)
             portable = tomllib.loads(PORTABLE.read_text(encoding="utf-8"))
+            self.assertEqual(portable["model"], "gpt-6.3-astra")
+            self.assertEqual(portable["model_reasoning_effort"], "persistent")
             self.assertEqual(portable["model_context_window"], 1_000_000)
             self.assertEqual(at_path(portable, THREAD_CAP), 24)
             for path, _kind in POLICY:
