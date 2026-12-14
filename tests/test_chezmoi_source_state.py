@@ -389,6 +389,16 @@ class SourceContractTests(unittest.TestCase):
                             self.assertEqual(mode, 0o666 & ~UMASK, oct(mode))
             for name, content in unmanaged.items():
                 self.assertEqual((fixture.destination / name).read_bytes(), content)
+            # Home-relative paths in the guides are read on demand. Repository
+            # Markdown link checks cannot tell whether the target is deployed.
+            procedure = ".config/onedrive-git.md"
+            self.assertIn(procedure, managed_files)
+            self.assertTrue((fixture.destination / procedure).read_text(encoding="ascii").strip())
+            for guide in (".codex/AGENTS.md", ".claude/CLAUDE.md"):
+                with self.subTest(guide=guide):
+                    text = (fixture.destination / guide).read_text(encoding="ascii")
+                    self.assertIn(f"`~/{procedure}`", text)
+                    self.assertNotIn(f"@~/{procedure}", text)
             applied = snapshot(fixture.destination)
             self.assert_success(fixture.run("apply"))
             self.assertEqual(snapshot(fixture.destination), applied)

@@ -39,6 +39,7 @@ target	hosts	source	mode	shell
 .config/nvim/lua/plugins/python.lua	unix	home/dot_config/nvim/lua/plugins/python.lua	regular	-
 .config/nvim/stylua.toml	unix	home/dot_config/nvim/stylua.toml	regular	-
 .config/oh-my-posh/prompt.omp.json	win	home/dot_config/oh-my-posh/prompt.omp.json	regular	-
+.config/onedrive-git.md	all	home/dot_config/onedrive-git.md	regular	-
 .config/sh/.aliases	mac,wsl-ubuntu,lab-ubuntu,sherlock,marlowe	home/.hosts/{host}/.config/sh/.aliases	regular	sh
 .config/sh/.profile	mac,wsl-ubuntu,lab-ubuntu,sherlock,marlowe	home/.hosts/{host}/.config/sh/.profile	regular	sh
 .config/tmux/floax.conf	unix	home/dot_config/tmux/floax.conf	regular	-

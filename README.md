@@ -92,7 +92,7 @@ update.
 | `wsl-ubuntu` | &#x1F427; Ubuntu on WSL | Its own clone, separate from `win`'s |
 | `sherlock` | &#x1F332; Stanford Sherlock login node | Ships the `tmux-256color` terminfo entry |
 | `marlowe` | &#x26A1; Stanford Marlowe login node | Start tmux from an interactive login shell |
-| `win` | &#x1FA9F; Native Windows, PowerShell 7 | 28 regular files and no POSIX shell files |
+| `win` | &#x1FA9F; Native Windows, PowerShell 7 | 29 regular files and no POSIX shell files |
 | `generic` | &#x1F310; Any other Linux | The doctor checks the detected platform without an overlay |
 
 The six hosts, their access rules and their known limits are in
@@ -358,12 +358,16 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
 
 | Source | Target |
 | --- | --- |
-| `home/dot_claude/CLAUDE.md` | `~/.claude/CLAUDE.md`, the user-global Claude Code guide |
-| `home/dot_codex/AGENTS.md` | `~/.codex/AGENTS.md`, the user-global Codex guide |
+| [`home/dot_claude/CLAUDE.md`](home/dot_claude/CLAUDE.md) | `~/.claude/CLAUDE.md`, the user-global Claude Code guide |
+| [`home/dot_codex/AGENTS.md`](home/dot_codex/AGENTS.md) | `~/.codex/AGENTS.md`, the user-global Codex guide |
+| [`home/dot_config/onedrive-git.md`](home/dot_config/onedrive-git.md) | `~/.config/onedrive-git.md`, read on demand by both agents |
 | `home/.policy/claude-settings.json` | Merged into `~/.claude/settings.json` |
 | `home/.policy/codex-config.toml` | Merged into `~/.codex/config.toml` |
 | `home/dot_codex/rules/portable.rules` | An ordinary file beside the untouched host-local `default.rules` |
 
+- &#x1F4DD; **Global instructions.** The guides share scope, verification, and
+  collaboration rules. A request to commit alone authorizes a local commit.
+  Each tool has its own rules for destructive operations.
 - &#x1F500; **Merged, never overwritten.** Claude settings and Codex config are merged
   into mutable regular files with chezmoi's builtin JSON/TOML functions.
   Portable values win while credentials, host-only settings and runtime state
@@ -382,8 +386,9 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   current project's `.worktrees/` directory; brief disposable work may use
   `/tmp`. Keep unfinished work and handoffs in durable storage. After
   integration and validation, release active users and remove completed
-  worktrees and their merged task branches. Git ignores `.worktrees/`;
-  OneDrive checkouts retain their independent-clone exception.
+  worktrees and their merged task branches. Git ignores `.worktrees/`.
+  For OneDrive paths, read the [shared procedure](home/dot_config/onedrive-git.md)
+  before running Git or environment commands. Use an independent local clone.
 - &#x1F4CA; **Status lines.** Claude's status-line command enables the
   [coding-agent-kit](https://github.com/FridrichMethod/coding-agent-kit)'s ANSI
   colors for captured output, while preserving an explicit
@@ -480,9 +485,9 @@ usage error any other call gets.
 | `home/.chezmoiignore` | The targets of each role: `generic`, `mac`, `wsl-ubuntu`, `lab-ubuntu`, `sherlock`, `marlowe`, `win` |
 
 chezmoi never deploys a source dot-directory, so `.hosts/` and `.policy/` stay
-inputs. Git overrides use `~/.gitconfig_local`; SSH delegates to
-`~/.ssh/config.d/*.conf`. A target has exactly one source file; native Windows
-deploys 28 regular files and no POSIX shell files. The
+inputs. Git overrides use `~/.gitconfig_local`. SSH delegates to
+`~/.ssh/config.d/*.conf`. A target has exactly one source file. Native Windows
+deploys 29 regular files and no POSIX shell files. The
 [dependency guide](docs/dependencies.md) explains required and optional tools;
 `config/bootstrap/` owns installation inventories and versions.
 

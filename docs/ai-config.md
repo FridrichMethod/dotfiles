@@ -216,13 +216,26 @@ each host's status for that file after its first login update.
 
 ## Codex override precedence
 
-Codex reads one global instructions file, `~/.codex/AGENTS.override.md` when it
-exists and `~/.codex/AGENTS.md` otherwise, with no include mechanism. Dotfiles
-deploys only `~/.codex/AGENTS.md`.
+Codex uses the first nonempty global guide in its active `CODEX_HOME`,
+checking `AGENTS.override.md` before `AGENTS.md`. Dotfiles deploys
+[`~/.codex/AGENTS.md`](../home/dot_codex/AGENTS.md). See
+[instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
+
+## Shared OneDrive procedure
+
+Both global guides direct agents to read [Git in OneDrive](../home/dot_config/onedrive-git.md)
+only for OneDrive paths, before invoking Git or environment tools. The
+procedure is a plain file at `~/.config/onedrive-git.md` on every role.
+It has no automatic import. If it is unavailable, stop the affected operations.
+
+Before rollout, check for an unmanaged file at that path on each host.
+On Windows the file inherits the existing user profile's `.config` ACL.
+Verify that untrusted users cannot write there. Follow the
+[new target procedure](updates.md#new-targets) if inheritance is too broad.
 
 ## No third-party instructions under ~/.claude
 
-The global `CLAUDE.md` is the only reviewed cross-host instruction source for
+The global `CLAUDE.md` is the only cross-host guide loaded automatically for
 Claude. No host should hold `~/.claude/AGENTS.md` or third-party Markdown
 under `~/.claude/rules/`: Claude Code loads `~/.claude/rules/**/*.md` into
 sessions (a file with `paths:` frontmatter when a matching file is touched),

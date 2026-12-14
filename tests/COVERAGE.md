@@ -10,9 +10,11 @@ fixture results; [hosts](../docs/hosts.md) has how hosts are checked.
 
 `test_chezmoi_source_state.py` checks all seven exact ordinary-file sets against
 `tests/fixtures/chezmoi/targets.tsv`, byte parity, chezmoi source attributes, unmanaged
-siblings, unchanged source and repeat apply. It separately labels supplemental
-OS-data rendering. Linked-worktree/space paths, explicit host/init, the minimum
-version, binary and empty files, and CRLF are covered.
+siblings, unchanged source and repeat apply. It checks that both rendered
+global guides reference the same deployed, nonempty OneDrive procedure.
+It separately labels supplemental OS-data rendering. Linked-worktree/space
+paths, explicit host/init, the minimum version, binary and empty files, and
+CRLF are covered.
 `test_chezmoi_rendered.py` parses/lints applied output, with the shell dialect
 taken from the table.
 
