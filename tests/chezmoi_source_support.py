@@ -12,7 +12,7 @@ from chezmoi_support import ChezmoiFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLES = ("generic", "mac", "wsl-ubuntu", "lab-ubuntu", "sherlock", "marlowe", "win")
-COUNTS = dict(zip(ROLES, (66, 72, 72, 75, 72, 72, 29)))
+COUNTS = dict(zip(ROLES, (66, 72, 72, 76, 72, 72, 29)))
 AI_MUTABLE = {".claude/settings.json", ".codex/config.toml"}
 TARGETS = ROOT / "tests/fixtures/chezmoi/targets.tsv"
 HEADER = ["target", "hosts", "source", "mode", "shell"]

@@ -90,6 +90,7 @@ wsl.conf
 {{ end }}
 {{ if ne .host "lab-ubuntu" }}
 .config/fcitx5
+.local/bin/check-codex-windows
 .xprofile
 {{ end }}
 {{ if ne .host "sherlock" }}

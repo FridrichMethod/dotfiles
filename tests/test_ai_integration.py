@@ -25,10 +25,14 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+WINDOW_CHECK = ROOT / "home/dot_local/bin/executable_check-codex-windows"
+KIT_CONFIG = ROOT / "home/dot_config/coding-agent-kit/config.toml"
+WINDOW_ACCOUNTS = ("ayting", "lc1113", "stanford", "szdai", "zihanz")
 KIT_HOME = Path(os.environ["DOTFILES_TEST_KIT_HOME"]) if os.environ.get("DOTFILES_TEST_KIT_HOME") else None
 SOURCE = KIT_HOME / ".local" if KIT_HOME else None
 # The installed tree, whose bin/ the launcher links point into.
@@ -85,6 +89,115 @@ class IsolatedHome(unittest.TestCase):
         self.env.update(HOME=str(self.home), PATH=os.pathsep.join((str(self.command_bin), self.env["PATH"])))
 
 
+class CodexWindowPolicy(unittest.TestCase):
+    def test_only_the_selected_weekly_windows_are_enabled(self):
+        with KIT_CONFIG.open("rb") as stream:
+            config = tomllib.load(stream)
+        reserves = config["usage_reserve"]
+        self.assertEqual((reserves["five_hour"], reserves["weekly"]), (10, 10))
+        self.assertNotIn("codex_accounts", reserves)
+        self.assertEqual(config.get("window_start"),
+                         {name: {"weekly": True, "five_hour": False} for name in WINDOW_ACCOUNTS})
+
+
+@unittest.skipIf(os.name == "nt", "Lab Bash command")
+class CodexWindowBatch(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="codex windows ")
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name).resolve()
+        self.kit = self.home / ".local/bin/codex-as"
+        self.kit.parent.mkdir(parents=True)
+        self.kit.write_text("""#!/bin/bash
+[[ :$PATH: == *:"$HOME/.local/bin":* && :$PATH: == *:/usr/bin:* ]] || exit 97
+printf '%s\\t%s\\n' "$CODING_AGENT_KIT_CONFIG" "$XDG_STATE_HOME" >> "$HOME/paths"
+if [[ $1 == --list ]]; then
+    touch "$HOME/queried"
+    printf '%s\\n' "$ENROLLED"
+    exit "$LIST_STATUS"
+fi
+[[ $1 == --start-window ]] || exit 98
+printf '%s\\n' "$*" >> "$HOME/log"
+if [[ -n "$HOLD" ]]; then
+    trap 'touch "$HOME/done-$2"; exit 0' TERM
+    touch "$HOME/ready-$2"
+    while :; do sleep 0.05; done
+fi
+[[ "$2" != "$FAIL" ]]
+""")
+        self.kit.chmod(0o700)
+        self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin", "ENROLLED": "\n".join((*WINDOW_ACCOUNTS, "other")),
+                    "LIST_STATUS": "0", "HOLD": "", "FAIL": ""}
+
+    def run_check(self, *args, code=0, **extra):
+        result = subprocess.run(["/bin/bash", WINDOW_CHECK, *args], env=self.env | extra, cwd=self.home,
+                                stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, code, result.stderr)
+        return result
+
+    def test_preview_is_the_default_and_only_now_can_send(self):
+        for args in ((), ("--dry-run",), ("--now",)):
+            with self.subTest(args=args):
+                log = self.home / "log"
+                log.unlink(missing_ok=True)
+                self.run_check(*args)
+                suffix = "" if args == ("--now",) else " --dry-run"
+                self.assertCountEqual(log.read_text().splitlines(),
+                                      [f"--start-window {name}{suffix}" for name in WINDOW_ACCOUNTS])
+
+    def test_reject_extra_or_invalid_flags_before_reading_accounts(self):
+        for args in (("--now", "other"), ("--now", "--dry-run"), ("--NOW",), ("",), ("--all",)):
+            self.run_check(*args, code=2, BASHOPTS="nocasematch")
+        self.assertFalse((self.home / "queried").exists())
+        self.assertFalse((self.home / "log").exists())
+
+    def test_list_and_checks_use_the_deployed_policy_and_guard_state(self):
+        self.run_check("--now", CODING_AGENT_KIT_CONFIG="/wrong.toml", XDG_CONFIG_HOME="/other",
+                       XDG_STATE_HOME="/another")
+        expected = f"{self.home}/.config/coding-agent-kit/config.toml\t{self.home}/.local/state"
+        self.assertEqual((self.home / "paths").read_text().splitlines(), [expected] * 6)
+
+    def test_list_failure_stops_the_batch(self):
+        self.run_check("--now", code=1, LIST_STATUS="1")
+        self.assertFalse((self.home / "log").exists())
+
+    def test_one_failed_check_does_not_hide_the_others(self):
+        self.run_check("--now", code=1, FAIL="ayting")
+        self.assertCountEqual((self.home / "log").read_text().splitlines(),
+                              [f"--start-window {name}" for name in WINDOW_ACCOUNTS])
+
+    def test_missing_accounts_are_reported_and_other_names_are_ignored(self):
+        result = self.run_check("--now", code=1, ENROLLED="ayting\nszdai\nother\nzihanz\nlc11130")
+        self.assertIn("lc1113", result.stderr)
+        self.assertIn("stanford", result.stderr)
+        self.assertCountEqual((self.home / "log").read_text().splitlines(),
+                              ["--start-window ayting", "--start-window szdai", "--start-window zihanz"])
+
+    def test_missing_launcher_is_reported_once(self):
+        self.kit.unlink()
+        out = self.run_check("--now", code=1)
+        self.assertEqual(len(out.stderr.splitlines()), 1)
+        self.assertIn("codex-as", out.stderr)
+
+    def test_the_batch_runs_concurrently_and_forwards_termination(self):
+        with subprocess.Popen(["/bin/bash", WINDOW_CHECK, "--now"], cwd=self.home,
+                              env=self.env | {"HOLD": "1"}, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True) as run:
+            try:
+                deadline = time.monotonic() + 10
+                while len(list(self.home.glob("ready-*"))) < 5 and run.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.03)
+                self.assertEqual(len(list(self.home.glob("ready-*"))), 5)
+                run.terminate()
+                self.assertEqual(run.wait(timeout=5), 143)
+                self.assertEqual(len(list(self.home.glob("done-*"))), 5)
+            finally:
+                try:
+                    os.killpg(run.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
 class IntegrationIsolation(unittest.TestCase):
     def test_new_kit_variables_cannot_reach_fixture_launchers(self):
         with mock.patch.dict(os.environ, {"CODING_AGENT_KIT_FUTURE_OPTION": "caller", "_CODING_AGENT_KIT_FUTURE_OPTION": "caller"}):
@@ -100,6 +213,20 @@ class IntegrationIsolation(unittest.TestCase):
 @needs_kit
 @unittest.skipIf(os.name == "nt", "coding-agent-kit is Unix only")
 class ManagedKit(IsolatedHome):
+    def test_selected_accounts_preview_offline_in_the_installed_kit(self):
+        config = self.home / ".config/coding-agent-kit/config.toml"
+        config.parent.mkdir(parents=True, mode=0o700)
+        shutil.copyfile(KIT_CONFIG, config)
+        for name in (*WINDOW_ACCOUNTS, "unselected"):
+            result = subprocess.run([self.command_bin / "codex-as", "--start-window", name, "--dry-run"],
+                                    cwd=self.cwd, env=self.env, stdin=subprocess.DEVNULL, capture_output=True,
+                                    text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stderr, "")
+            self.assertIn("disabled" if name == "unselected" else "no guarded reset for weekly", result.stdout)
+        self.assertFalse((self.home / ".local/state").exists())
+        self.assertFalse((self.home / ".codex").exists())
+
     def test_launchers_report_the_same_main_commit(self):
         versions = []
         for launcher in ("codex-as", "claude-as"):

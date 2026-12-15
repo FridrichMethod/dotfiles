@@ -12,7 +12,7 @@ from chezmoi_source_support import SourceFixture, expected_entries
 
 
 # Targets with a shell dialect in tests/fixtures/chezmoi/targets.tsv, per role.
-LINTED = {"generic": 22, "mac": 26, "wsl-ubuntu": 26, "lab-ubuntu": 27,
+LINTED = {"generic": 22, "mac": 26, "wsl-ubuntu": 26, "lab-ubuntu": 28,
           "sherlock": 26, "marlowe": 26, "win": 0}
 
 

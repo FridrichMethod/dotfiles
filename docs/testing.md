@@ -469,7 +469,11 @@ none.
 
 The launcher, configuration and Claude helper suites live in
 coding-agent-kit, whose CI runs them on its own fixtures.
-`tests/ai-integration.sh` runs `tests/test_ai_integration.py`, the
+`tests/ai-integration.sh` checks the five weekly opt-ins and 10% reserves.
+On Unix it exercises Lab's batch command with a fake launcher, including
+account selection, parallel execution, failure and cancellation. With an
+installed kit it also previews the shared policy in a temporary home.
+The same suite runs `tests/test_ai_integration.py`, the
 dotfiles-content cases: the fzf-tab account preview, the alias files and the
 real `settings.json`, whose configured status line and hook commands must load their required
 helpers from `~/.claude/coding-agent-kit/`, each at its configured event. Extra
@@ -481,7 +485,7 @@ paths, in the home that `DOTFILES_TEST_KIT_HOME` names (launchers in
 files in Bash and zsh, and each command of `settings.json` run through `sh`
 in a temporary home with those helpers, which must exit as Claude Code
 expects. The command cases fail without `node`. `tests/run.ps1` runs the same
-file natively on Windows, where only the wiring cases run, and
+file natively on Windows, where the policy and wiring cases run, and
 `tests/claude-customizations.cjs` runs the commands without a shell there and
 on Unix: with `process.platform` forced to `win32` and to Unix values, against
 stand-in helpers, a command runs no helper on `win32` and exits 0 silently

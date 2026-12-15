@@ -374,8 +374,9 @@ dotfiles adds:
   windows `"off"` for each Claude account it names, which are all the Claude
   accounts enrolled on the hosts, so every Codex account keeps the 10% and a
   Claude account enrolled later starts with it until a table of its own turns
-  it off (a flag such as `--reserve-weekly 10` turns one on for a launch). It sets
-  nothing else, so the kit's defaults for `codex_home` and `secrets_dir` apply
+  it off (a flag such as `--reserve-weekly 10` turns one on for a launch).
+  The file also selects [weekly Codex windows](#weekly-codex-checks-on-lab).
+  The kit's defaults for `codex_home` and `secrets_dir` apply
   (`codex-as --show-config` prints them); never add a host copy beside it, and
   set those two before the first enrolment on a host if one ever needs them,
   because account links are absolute. For an account with a reserve the kit
@@ -395,6 +396,34 @@ dotfiles adds:
   `DOTFILES_COLOR`.
 - Develop the kit in a clone of its own. Never edit its managed root: its
   `releases/` are exported trees that the next switch replaces.
+
+### Weekly Codex checks on Lab
+
+The shared Unix kit configuration enables weekly starts for `ayting`,
+`lc1113`, `stanford`, `szdai` and `zihanz`. Five-hour starts stay off.
+The 10% reserves on both limits still apply. Keep one name per login
+and workspace, and run checks only on `lab-ubuntu`. If a kit still warns
+about `window_start`, update it with `dotfiles payloads sync kit`.
+
+Only Lab receives `~/.local/bin/check-codex-windows`. The command always
+uses `~/.config/coding-agent-kit/config.toml` and the state under
+`~/.local/state`, even when the caller overrides the kit or XDG paths.
+Run it without arguments or with `--dry-run` for an offline preview in UTC.
+It checks the five names above against `codex-as --list` and runs the
+enrolled accounts in parallel.
+A missing account or failed check makes the batch exit 1 after the other
+checks finish. Unlisted names cannot get a request from the batch.
+
+`check-codex-windows --now` checks once and can spend quota. It calls
+`codex-as --start-window NAME` for each selected account. The kit targets
+15 seconds after a recorded reset and can wait up to 60 seconds for that
+time. A missing or stale reading needs a normal guarded session first.
+The kit records attempts, so a failed confirmation can also require a
+normal session. See the [kit's window checks](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/account-launchers.md#starting-a-codex-usage-window).
+
+Dotfiles installs no schedule. For recurring use, a single external
+scheduler on Lab can invoke `"$HOME/.local/bin/check-codex-windows" --now`
+once a minute under the same user and home. The login hooks never run it.
 
 ## Verify
 

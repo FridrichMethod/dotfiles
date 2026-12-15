@@ -29,3 +29,24 @@ weekly = "off"
 [usage_reserve.claude_accounts.zihanz]
 five_hour = "off"
 weekly = "off"
+
+# Only an explicit --start-window call can use quota. Run checks on Lab alone.
+[window_start.ayting]
+weekly = true
+five_hour = false
+
+[window_start.lc1113]
+weekly = true
+five_hour = false
+
+[window_start.stanford]
+weekly = true
+five_hour = false
+
+[window_start.szdai]
+weekly = true
+five_hour = false
+
+[window_start.zihanz]
+weekly = true
+five_hour = false

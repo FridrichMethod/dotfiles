@@ -405,9 +405,10 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   remain local. A live edit of an owned key stops login updates at that file
   until it is [reconciled](docs/ai-config.md#reconciling-an-owned-key).
 - &#x1F6E0;&#xFE0F; **coding-agent-kit.** The kit supplies account launchers, completions and
-  Claude helpers on Linux, macOS and WSL. Dotfiles holds only their
-  configuration, the kit's own configuration file with the usage reserves
-  included; the kit itself lives in its own repository. Native Windows
+  Claude helpers on Linux, macOS and WSL. Dotfiles sets usage reserves and
+  the [weekly Codex windows](docs/payloads.md#weekly-codex-checks-on-lab).
+  On Lab, `check-codex-windows` previews the five accounts offline.
+  `check-codex-windows --now` can spend quota when a window is due. Native Windows
   does not install/check the kit: the helper commands run no helper there and
   exit 0; missing Unix helpers fail visibly. Launcher/account operation
   belongs to the kit's own documentation.
