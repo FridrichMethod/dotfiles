@@ -421,9 +421,56 @@ time. A missing or stale reading needs a normal guarded session first.
 The kit records attempts, so a failed confirmation can also require a
 normal session. See the [kit's window checks](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/account-launchers.md#starting-a-codex-usage-window).
 
-Dotfiles installs no schedule. For recurring use, a single external
-scheduler on Lab can invoke `"$HOME/.local/bin/check-codex-windows" --now`
-once a minute under the same user and home. The login hooks never run it.
+### Event-driven checks
+
+Lab can schedule the next known deadline with its existing systemd user
+manager. Applying dotfiles leaves this feature off. The login hooks never
+activate it. Use only one host and remove any separate cron
+entry for this batch before opting in. Run `dotfiles payloads sync kit` if
+`codex-as --window-plan` is unavailable.
+
+```sh
+check-codex-windows --plan       # Offline earliest target, in UTC
+check-codex-windows --enable     # Opt in, including any eligible overdue requests
+systemctl --user list-timers --all dotfiles-codex-alarm.timer
+```
+
+Enabling this feature **can spend quota immediately and on future resets**.
+The initial plan must be readable. If an account has no guarded reading,
+use it normally with its reserve first. A reset stored by another machine
+cannot move this host's alarm until a local guarded session learns of it.
+
+The batch reads [the kit's offline plan](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/codex-as.md#window-plan-and-change-notifications)
+once for all enabled names. It keeps only the five Lab names. At a wake it
+rechecks eligibility, runs `--start-window` only for due accounts in parallel
+and reads back the next times after any attempt. An active reserve can
+defer a check. A failed account does not discard other deadlines. A request
+still due after a failed launch waits for another event or operator action.
+An already recorded attempt stays protected by the kit.
+
+The user manager owns one absolute `OnCalendar` date in
+`$XDG_RUNTIME_DIR/systemd/user/dotfiles-codex-alarm.timer.d/next.conf`.
+With no eligible time it has no calendar alarm. The timer also watches
+clock changes. It lets the machine sleep. A deadline missed in suspend
+is processed on resume. After a reboot the initial check runs when the
+user manager starts, typically on login. A logged-out user without
+lingering has no running manager. See [systemd timers](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
+
+`--enable` writes the user units under `~/.config/systemd/user`. The
+`dotfiles-codex-windows.path` watch starts an initial check and watches
+for the kit's `guard/window-events/pending` marker. The planner removes
+the marker before reading the plan so a new change during a check survives.
+A configuration watch and the timer both signal through that marker.
+The two services run only for individual events. There is no minute job,
+resident Python process or periodic network query.
+
+To investigate, use `journalctl --user -u dotfiles-codex-windows.service`
+and compare `--plan` with the loaded timer. Rerun `--enable` to request a
+fresh decision. Existing unrelated definitions are refused.
+
+Use `check-codex-windows --disable` to stop delivery and remove the
+runtime date. This leaves the unit definitions inactive and preserves
+guarded usage and previous attempts.
 
 ## Verify
 

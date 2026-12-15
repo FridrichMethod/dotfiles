@@ -473,6 +473,11 @@ coding-agent-kit, whose CI runs them on its own fixtures.
 On Unix it exercises Lab's batch command with a fake launcher, including
 account selection, parallel execution, failure and cancellation. With an
 installed kit it also previews the shared policy in a temporary home.
+`tests/test_codex_schedule.py` uses a fake user manager and clock to check
+single-date timers, startup, changes during a run, passed deadlines,
+disablement and unsafe state. When available, `systemd-analyze verify`
+checks generated units offline under a temporary home. Tests never enable
+host timers or submit prompts to a provider.
 The same suite runs `tests/test_ai_integration.py`, the
 dotfiles-content cases: the fzf-tab account preview, the alias files and the
 real `settings.json`, whose configured status line and hook commands must load their required

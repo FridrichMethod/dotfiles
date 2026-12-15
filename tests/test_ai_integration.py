@@ -339,6 +339,22 @@ class IntegrationIsolation(unittest.TestCase):
 @needs_kit
 @unittest.skipIf(os.name == "nt", "coding-agent-kit is Unix only")
 class ManagedKit(IsolatedHome):
+    def test_offline_plan_contract_of_the_managed_launcher(self):
+        config = self.home / ".config/coding-agent-kit/config.toml"
+        config.parent.mkdir(parents=True, mode=0o700)
+        shutil.copyfile(KIT_CONFIG, config)
+        for name in WINDOW_ACCOUNTS:
+            path = self.secret / f"codex-{name}.json"
+            path.write_text("not a login")
+            path.chmod(0o600)
+        result = subprocess.run([self.command_bin / "codex-as", "--window-plan"], cwd=self.cwd,
+                                env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(json.loads(result.stdout), {"version": 1, "accounts": {
+            name: {"state": "idle", "next_at": None} for name in WINDOW_ACCOUNTS}})
+        self.assertFalse((self.home / ".local/state").exists())
+        self.assertFalse((self.home / ".codex").exists())
+
     def test_selected_accounts_preview_offline_in_the_installed_kit(self):
         config = self.home / ".config/coding-agent-kit/config.toml"
         config.parent.mkdir(parents=True, mode=0o700)
