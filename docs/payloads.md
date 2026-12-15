@@ -446,7 +446,10 @@ rechecks eligibility, runs `--start-window` only for due accounts in parallel
 and reads back the next times after any attempt. An active reserve can
 defer a check. A failed account does not discard other deadlines. A request
 still due after a failed launch waits for another event or operator action.
-An already recorded attempt stays protected by the kit.
+An already recorded attempt stays protected by the kit. If the entire
+initial query fails and no future date remains, one recovery check runs
+90 seconds later. A second failure waits for another event. This recovery
+never retries a submitted prompt.
 
 The user manager owns one absolute `OnCalendar` date in
 `$XDG_RUNTIME_DIR/systemd/user/dotfiles-codex-alarm.timer.d/next.conf`.
@@ -466,7 +469,8 @@ resident Python process or periodic network query.
 
 To investigate, use `journalctl --user -u dotfiles-codex-windows.service`
 and compare `--plan` with the loaded timer. Rerun `--enable` to request a
-fresh decision. Existing unrelated definitions are refused.
+fresh decision. Check for other timer drop-ins first. The helper refuses
+conflicting settings and will not overwrite unrelated unit definitions.
 
 Use `check-codex-windows --disable` to stop delivery and remove the
 runtime date. This leaves the unit definitions inactive and preserves

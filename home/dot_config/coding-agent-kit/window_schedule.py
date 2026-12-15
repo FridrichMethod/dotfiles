@@ -16,6 +16,7 @@ WATCH = "dotfiles-codex-windows.path"
 ALARM = "dotfiles-codex-alarm.timer"
 EVENTS = ".local/state/coding-agent-kit/guard/window-events"
 OWNER = "# Managed by check-codex-windows\n"
+RECOVERY = b"# One retry after a failed plan query\n"
 UNITS = {
     WATCH: OWNER + f"""[Unit]
 Description=Watch for changed Codex window times
@@ -136,12 +137,19 @@ def unit_files(home):
     return missing
 
 
-def calendar():
+def calendar(*, stopping=False):
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
     if not runtime.is_absolute():
         raise ValueError("a user session with XDG_RUNTIME_DIR is required")
     folder = child(child(directory(runtime, private=True), "systemd"), "user")
-    return child(folder, ALARM + ".d") / "next.conf"
+    dropins = child(folder, ALARM + ".d")
+    # A same-named persistent drop-in takes precedence over a runtime one.
+    if not stopping:
+        persistent = Path(os.environ["HOME"]) / ".config/systemd/user" / dropins.name
+        if (persistent.is_symlink() or any(persistent.glob("*.conf"))
+                or any(p.name != "next.conf" for p in dropins.glob("*.conf"))):
+            raise ValueError(f"review conflicting drop-ins for {ALARM}")
+    return dropins / "next.conf"
 
 
 def publish(path, data):
@@ -159,7 +167,7 @@ def publish(path, data):
 
 def read_calendar(path):
     old = contents(path)
-    if old is not None and not re.fullmatch(rb"\[Timer\]\nOnCalendar=@[1-9][0-9]*\n", old):
+    if old is not None and not re.fullmatch(rb"\[Timer\]\nOnCalendar=@[1-9][0-9]*\n", old.removeprefix(RECOVERY)):
         raise ValueError(f"review existing timer settings {path} before continuing")
     return old
 
@@ -175,10 +183,12 @@ def loaded(manager, target):
     return any(line.startswith("NextElapseUSecRealtime=") and line.endswith(stamp) for line in state.splitlines())
 
 
-def arm(path, target, manager, *, stopping=False):
+def arm(path, target, manager, *, stopping=False, recovery=False):
     """Change only our runtime drop-in. A single absolute calendar date has no weekly repeat."""
     old = read_calendar(path)
     new = f"[Timer]\nOnCalendar=@{target}\n".encode("ascii") if target is not None else None
+    if recovery:
+        new = RECOVERY + new
     if old == new and (stopping or loaded(manager, target)):
         return
     if old != new:
@@ -204,16 +214,17 @@ def command(mode, names, reconcile, manager=control, clock=time.time):
     if mode == "--signal":
         signal_event(events)
         return 0
+    if mode in ("--plan", "--enable"):
+        result = reconcile(kit, names)
+        if result is None:
+            return 1
+        target, failed = result
     if mode == "--plan":
-        target, failed = reconcile(kit, names)
         print("Next target " + datetime.fromtimestamp(target, timezone.utc).isoformat()
               if target is not None else "No known target")
         return int(failed)
     if mode == "--enable":
-        # A configuration or kit error must not enable a chargeable command.
-        _, failed = reconcile(kit, names)
-        if failed:
-            return 1
+        # A readable plan can contain a failing account beside healthy ones.
         read_calendar(calendar())
         missing = unit_files(home)
         was_active = manager("is-active", "--quiet", WATCH)
@@ -244,7 +255,7 @@ def command(mode, names, reconcile, manager=control, clock=time.time):
         if events.exists():
             check_marker(events, consume=True)
             events.rmdir()
-        arm(calendar(), None, manager, stopping=True)
+        arm(calendar(stopping=True), None, manager, stopping=True)
         return 0
     if mode != "--event":
         raise ValueError("unknown window scheduling option")
@@ -260,9 +271,18 @@ def command(mode, names, reconcile, manager=control, clock=time.time):
         manager("--no-block", "stop", WATCH)
         raise
     path = calendar()
-    read_calendar(path)
-    target, failed = reconcile(kit, names, run_due=True)
-    if target is not None or not failed:
+    previous = read_calendar(path)
+    result = reconcile(kit, names, run_due=True)
+    if result is None:
+        # Only an initial query failure can get a recovery check. Keep a live deadline
+        # or an exhausted retry. The flag travels with the date, even through reloads.
+        now = int(clock())
+        if previous is None or (not previous.startswith(RECOVERY) and int(previous.split(b"@")[1]) <= now):
+            arm(path, now + 90, manager, recovery=True)
+        return 1
+    target, failed = result
+    # A successful query supersedes its recovery, even if a subsequent launch failed.
+    if target is not None or not failed or (previous or b"").startswith(RECOVERY):
         arm(path, target, manager)
     if target is not None and target <= clock():
         # systemd skips calendar dates in the past, including one crossed during daemon-reload.

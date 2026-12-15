@@ -169,10 +169,8 @@ class Schedule(unittest.TestCase):
         self.assertFalse(self.actions)
 
     def test_bad_plan_and_foreign_units_never_enable(self):
-        self.failed = True
-        self.assertEqual(self.invoke("--enable"), 1)
+        self.assertEqual(self.invoke("--enable", lambda *args: None), 1)
         self.assertFalse(self.active)
-        self.failed = False
         self.units.mkdir(parents=True, exist_ok=True)
         foreign = self.units / WATCH
         foreign.symlink_to(self.home / "external")
@@ -181,6 +179,66 @@ class Schedule(unittest.TestCase):
         self.assertFalse(self.active)
         self.assertTrue(foreign.is_symlink())
         self.assertFalse((self.home / "external").exists())
+
+    def test_partial_plan_can_enable_delivery_for_the_remaining_names(self):
+        self.failed = True
+        self.enable()
+        self.assertEqual(self.invoke("--event"), 1)
+        self.assertIn(f"OnCalendar=@{self.next}", self.calendar.read_text())
+
+    def test_spent_alarm_allows_one_recovery_for_a_global_query_failure_only(self):
+        self.enable()
+        self.invoke("--event")
+        self.now = self.next + 1
+        self.next = None
+        self.failed = True
+        # An account error with a valid response may already have spent quota.
+        before = self.calendar.read_text()
+        self.assertEqual(self.invoke("--event"), 1)
+        self.assertEqual(self.calendar.read_text(), before)
+        no_plan = lambda *args, **kwargs: None
+        self.assertEqual(self.invoke("--event", plan=no_plan), 1)
+        retry = self.calendar.read_text()
+        self.assertIn(f"OnCalendar=@{self.now + 90}", retry)
+        self.now += 95
+        self.calls.clear()
+        self.assertEqual(self.invoke("--event", plan=no_plan), 1)
+        self.assertEqual(self.calendar.read_text(), retry)
+        self.assertNotIn(("restart", ALARM), self.calls)
+        self.assertFalse(self.pending.exists())
+        self.next = self.now + 500
+        self.failed = False
+        self.assertEqual(self.invoke("--event"), 0)
+        self.assertEqual(self.calendar.read_text(), f"[Timer]\nOnCalendar=@{self.next}\n")
+
+    def test_a_failed_query_preserves_a_future_date(self):
+        self.enable()
+        self.invoke("--event")
+        before = self.calendar.read_text()
+        self.assertEqual(self.invoke("--event", plan=lambda *args, **kwargs: None), 1)
+        self.assertEqual(self.calendar.read_text(), before)
+
+    def test_an_intervening_valid_plan_cancels_recovery_even_after_a_failed_start(self):
+        self.enable()
+        self.assertEqual(self.invoke("--event", plan=lambda *args, **kwargs: None), 1)
+        self.assertIn(f"OnCalendar=@{NOW + 90}", self.calendar.read_text())
+        self.now += 10
+        self.next = None
+        self.failed = True
+        self.module.signal_event(self.events)
+        self.assertEqual(self.invoke("--event"), 1)
+        self.assertFalse(self.pending.exists())
+        self.assertFalse(self.calendar.exists())
+        self.assertEqual(self.actions, [True])
+
+    def test_user_overrides_cannot_shadow_the_runtime_calendar(self):
+        dropin = self.units / (ALARM + ".d") / "next.conf"
+        dropin.parent.mkdir(parents=True)
+        dropin.write_text("[Timer]\nOnCalendar=daily\n")
+        with self.assertRaises(ValueError):
+            self.invoke("--enable")
+        self.assertFalse(self.active)
+        self.assertEqual(dropin.read_text(), "[Timer]\nOnCalendar=daily\n")
 
     def test_a_failed_manager_reload_is_retryable_with_the_same_target(self):
         self.enable()

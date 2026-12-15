@@ -307,18 +307,18 @@ fi
         for data in cases:
             with self.subTest(data=data):
                 self.env["PLAN"] = data
-                self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, True))
+                self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True))
         self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"] * len(cases))
         self.assertNotIn("sensitive", self.stderr.getvalue())
 
     def test_failed_planner_never_uses_stdout_and_reports_missing_cli_or_timeout(self):
         self.env.update(PLAN=self.plan(ayting=("due", 1)), BAD_EXIT="1")
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, True))
+        self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True))
         self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
         self.kit.unlink()
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS), (None, True))
+        self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS))
         with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("sensitive", 1)) as run:
-            self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS), (None, True))
+            self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS))
             self.assertGreater(run.call_args.kwargs["timeout"], 0)
         self.assertEqual(self.stderr.getvalue().count("codex-as"), 3)
         self.assertNotIn("sensitive", self.stderr.getvalue())

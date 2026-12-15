@@ -52,10 +52,10 @@ def _start(kit, name):
 
 
 def reconcile(kit, names, *, run_due=False):
-    """Return (next epoch or None, failed). Only an explicit run can start windows."""
+    """Return (next epoch or None, partial failure), or None if the initial query failed."""
     initial = _plan(kit, names)
     if initial is None:
-        return None, True
+        return None  # No starts were attempted, so it is safe to retry the query.
     plan = initial
     failed = False
     # Launch at most one child per fixed Lab name before waiting for any of them.
