@@ -14,10 +14,12 @@ they read; they reach the kit only through its installed paths.
 """
 
 import fnmatch
+import io
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import select
 import shutil
 import signal
@@ -196,6 +198,130 @@ fi
                     os.killpg(run.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+
+
+@unittest.skipIf(os.name == "nt", "Lab window planner")
+class CodexWindowPlan(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="codex window plan ")
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name).resolve()
+        self.kit = home / "codex-as"
+        self.log = home / "calls"
+        self.kit.write_text(r"""#!/bin/bash
+[[ $OSTYPE != linux* || /dev/stdin -ef /dev/null ]] || exit 97
+printf '%s\n' "$*" >> "$HOME/calls"
+printf 'sensitive detail\n' >&2
+if [[ $# == 1 && $1 == --window-plan ]]; then
+    if [[ -e $HOME/started ]]; then
+        printf '%s\n' "$AFTER"
+    else
+        printf '%s\n' "$PLAN"
+    fi
+    [[ -z $BAD_EXIT ]]
+    exit
+fi
+[[ $# == 2 && $1 == --start-window ]] || exit 98
+: > "$HOME/started"
+: > "$HOME/ready-$2"
+if [[ -n $BARRIER ]]; then
+    for ((i=0; i<150; i++)); do
+        [[ -e $HOME/ready-ayting && -e $HOME/ready-szdai ]] && break
+        sleep 0.02
+    done
+    ((i < 150)) || exit 99
+fi
+[[ $2 != "$FAIL" ]]
+""")
+        self.kit.chmod(0o700)
+        self.env = self.enterContext(mock.patch.dict(os.environ, {"HOME": str(home), "PATH": "/usr/bin:/bin"},
+                                                     clear=True))
+        self.stderr = self.enterContext(mock.patch("sys.stderr", new_callable=io.StringIO))
+        self.reconcile = runpy.run_path(str(KIT_CONFIG.with_name("window_plan.py")))["reconcile"]
+
+    @staticmethod
+    def plan(**rows):
+        return json.dumps({"version": 1, "accounts": {name: {"state": state, "next_at": at}
+                                                      for name, (state, at) in rows.items()}})
+
+    def test_preview_includes_due_without_starting_or_refreshing(self):
+        self.env["PLAN"] = self.plan(ayting=("due", 10), stanford=("waiting", 40), szdai=("blocked", None),
+                                     lc1113=("idle", None), other=("due", 1))
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS), (10, False))
+        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
+        self.assertEqual(self.stderr.getvalue(), "")
+
+    def test_only_due_names_start_in_parallel_and_refresh_skips_a_still_due_name(self):
+        self.env.update(PLAN=self.plan(ayting=("due", 1), szdai=("due", 2), lc1113=("waiting", 3),
+                                       stanford=("blocked", 4), other=("due", 1)),
+                        AFTER=self.plan(ayting=("due", 1), szdai=("waiting", 99), lc1113=("due", 3)),
+                        BARRIER="1")
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (3, False))
+        calls = self.log.read_text().splitlines()
+        self.assertEqual([calls[0], calls[-1]], ["--window-plan"] * 2)
+        self.assertCountEqual(calls[1:-1], ["--start-window ayting", "--start-window szdai"])
+
+    def test_disabled_and_unselected_names_are_ignored_and_named_errors_do_not_hide_alarms(self):
+        self.env["PLAN"] = self.plan(ayting=("error", None), stanford=("unavailable", None),
+                                     szdai=("blocked", 30), lc1113=("waiting", 50), other=("due", 1))
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (30, True))
+        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
+        for name in ("ayting", "stanford"):
+            self.assertIn(name, self.stderr.getvalue())
+        self.assertNotIn("sensitive", self.stderr.getvalue())
+
+    def test_one_start_failure_still_refreshes_and_keeps_other_accounts(self):
+        self.env.update(PLAN=self.plan(ayting=("due", 1), szdai=("due", 2)),
+                        AFTER=self.plan(ayting=("due", 1), szdai=("waiting", 80)), FAIL="ayting")
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (80, True))
+        self.assertCountEqual(self.log.read_text().splitlines(),
+                              ["--window-plan", "--start-window ayting", "--start-window szdai", "--window-plan"])
+        self.assertIn("ayting", self.stderr.getvalue())
+
+    def test_account_failures_before_or_after_starts_are_reported_without_rearming(self):
+        self.env.update(PLAN=self.plan(ayting=("due", 1), zihanz=("unavailable", None)),
+                        AFTER=self.plan(ayting=("due", 1), stanford=("error", None)))
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, True))
+        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan", "--start-window ayting", "--window-plan"])
+        self.assertIn("zihanz", self.stderr.getvalue())
+        self.assertIn("stanford", self.stderr.getvalue())
+
+    def test_empty_refresh_clears_previous_deadlines(self):
+        self.env.update(PLAN=self.plan(ayting=("due", 1), szdai=("waiting", 2)), AFTER=self.plan())
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, False))
+
+    def test_failed_refresh_preserves_other_deadlines_without_rearming_the_attempt(self):
+        self.env.update(PLAN=self.plan(ayting=("due", 5), stanford=("waiting", 60)), AFTER="sensitive")
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (60, True))
+        self.assertNotIn("sensitive", self.stderr.getvalue())
+
+    def test_invalid_plans_never_start_even_a_valid_sibling(self):
+        valid = self.plan(ayting=("due", 1))
+        cases = ["sensitive", "[]", valid.replace("1,", "true,"), valid.replace("1,", "2,"),
+                 valid.replace("1,", "1.0,"), valid.replace("1,", '1, "version": 1,'),
+                 valid.replace("1,", '1, "extra": 1,'), '{"version": 1, "accounts": []}',
+                 valid.replace('"state"', '"extra"'), valid.replace('"due"', '"due", "extra": 1')]
+        for row in (("due", None), ("waiting", 0), ("waiting", -1), ("blocked", True), ("due", 1.5),
+                    ("idle", 5), ("error", 1), ("unavailable", 1), ("unknown", None), ([], None)):
+            cases.append(self.plan(ayting=("due", 1), lc1113=row))
+        for data in cases:
+            with self.subTest(data=data):
+                self.env["PLAN"] = data
+                self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, True))
+        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"] * len(cases))
+        self.assertNotIn("sensitive", self.stderr.getvalue())
+
+    def test_failed_planner_never_uses_stdout_and_reports_missing_cli_or_timeout(self):
+        self.env.update(PLAN=self.plan(ayting=("due", 1)), BAD_EXIT="1")
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, True))
+        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
+        self.kit.unlink()
+        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS), (None, True))
+        with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("sensitive", 1)) as run:
+            self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS), (None, True))
+            self.assertGreater(run.call_args.kwargs["timeout"], 0)
+        self.assertEqual(self.stderr.getvalue().count("codex-as"), 3)
+        self.assertNotIn("sensitive", self.stderr.getvalue())
 
 
 class IntegrationIsolation(unittest.TestCase):
