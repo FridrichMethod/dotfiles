@@ -367,6 +367,8 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
 
 - &#x1F4DD; **Global instructions.** The guides share scope, verification, and
   collaboration rules. A request to commit alone authorizes a local commit.
+  Both guides direct agents to use local `gh` and `git` for GitHub and to
+  skip GitHub connectors and their authorization prompts, including SU MCP Gateway.
   Each tool has its own rules for destructive operations.
 - &#x1F500; **Merged, never overwritten.** Claude settings and Codex config are merged
   into mutable regular files with chezmoi's builtin JSON/TOML functions.

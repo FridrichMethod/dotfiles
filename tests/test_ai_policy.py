@@ -277,6 +277,9 @@ def guide_problems(claude_text, codex_text):
     shared_codex = codex_lines[:first[0]] + codex_lines[last[0] + 1:]
     if shared_claude != shared_codex:
         return ["global CLAUDE.md and AGENTS.md diverge outside the tool-specific destructive-action bullets"]
+    if not any("Use local `gh`" in line and "For GitHub, never use MCP or app connectors" in line
+               and "SU MCP Gateway" in line and "or ask to authorize them" in line for line in shared_codex):
+        return ["global guides must require local gh for GitHub and exclude connector use and authorization prompts"]
     return []
 
 
@@ -476,6 +479,11 @@ class PolicyMutationTests(unittest.TestCase):
         self.assertIn(shared, claude)
         mutations = {
             "shared line diverges": (claude, codex.replace(shared, "- Lead with the diagnosis.")),
+            "both guides allow GitHub connectors": tuple(
+                guide.replace("never use MCP or app connectors", "use MCP or app connectors")
+                for guide in (claude, codex)),
+            "both guides drop the GitHub authorization safeguard": tuple(
+                guide.replace(" or ask to authorize them", "") for guide in (claude, codex)),
             "Claude bullet removed": ("\n".join(line for line in claude.split("\n")
                                                 if not line.startswith(CLAUDE_ONLY_BULLET)), codex),
             "Codex range unterminated": (claude, "\n".join(line for line in codex.split("\n")

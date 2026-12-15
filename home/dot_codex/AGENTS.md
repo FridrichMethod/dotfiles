@@ -19,6 +19,7 @@
 - Before edits, check status, relevant staged and unstaged diffs, and untracked files. Treat existing work as user-owned. Never discard, reset, stash, amend, rebase, or overwrite it unless explicitly requested.
 - Make the smallest coherent change using project tools, environments, abstractions, and style. Avoid unrelated cleanup or upgrades.
 - In the user's repositories, edit project rules in `AGENTS.md`. The root `CLAUDE.md` only imports it.
+- Use local `gh` (including `gh api`) for GitHub and `git` for Git operations. For GitHub, never use MCP or app connectors (including SU MCP Gateway) or ask to authorize them. If `gh` is missing or signed out, report it.
 - Stage by path or hunk. Review the index and commit only task changes. Keep commits atomic. Omit agent attribution and `Co-Authored-By` trailers from commits and PRs.
 
 ## Parallel work and cleanup
