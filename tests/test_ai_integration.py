@@ -1,7 +1,7 @@
 """Dotfiles-content halves of the coding-agent-kit suites, on the real files.
 
 The launcher and helper suites live in coding-agent-kit. These cases cover
-the shared window policy, Lab shortcut, fzf-tab preview, alias files and
+the shared window policy, fzf-tab preview, alias files and
 settings.json commands for the kit's Claude helpers.
 DOTFILES_TEST_KIT_HOME names a home it is installed in, as its installer lays
 it out (launchers in .local/bin, zsh completions in
@@ -29,7 +29,6 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-WINDOW_CHECK = ROOT / "home/dot_local/bin/executable_check-codex-windows"
 KIT_CONFIG = ROOT / "home/dot_config/coding-agent-kit/config.toml"
 WINDOW_ACCOUNTS = ("ayting", "lc1113", "stanford", "szdai", "zihanz")
 KIT_HOME = Path(os.environ["DOTFILES_TEST_KIT_HOME"]) if os.environ.get("DOTFILES_TEST_KIT_HOME") else None
@@ -99,46 +98,6 @@ class CodexWindowPolicy(unittest.TestCase):
                          {name: {"weekly": True, "five_hour": False} for name in WINDOW_ACCOUNTS})
 
 
-@unittest.skipIf(os.name == "nt", "Lab Bash command")
-class CodexWindowShortcut(unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="codex windows ")
-        self.addCleanup(temp.cleanup)
-        self.home = Path(temp.name).resolve()
-        self.kit = self.home / ".local/bin/codex-as"
-        self.kit.parent.mkdir(parents=True)
-        self.env = {"HOME": str(self.home), "PATH": "/wrong", "CODING_AGENT_KIT_CONFIG": "/wrong.toml",
-                    "XDG_CONFIG_HOME": "/other", "XDG_STATE_HOME": "/another"}
-
-    def run_check(self, *args):
-        return subprocess.run(["/bin/bash", WINDOW_CHECK, *args], env=self.env, cwd=self.home,
-                              stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=10)
-
-    def test_delegates_arguments_output_and_status_with_lab_paths(self):
-        self.kit.write_text(r"""#!/bin/bash
-[[ $PATH == "$HOME/.local/bin:/usr/bin:/bin" ]] || exit 91
-[[ $CODING_AGENT_KIT_CONFIG == "$HOME/.config/coding-agent-kit/config.toml" ]] || exit 92
-[[ $XDG_CONFIG_HOME == "$HOME/.config" && $XDG_STATE_HOME == "$HOME/.local/state" ]] || exit 93
-printf '%s\n' "$@"
-printf 'kit diagnostic\n' >&2
-exit 17
-""")
-        self.kit.chmod(0o700)
-        for args in ((), ("--dry-run",), ("--now",), ("--plan",), ("--enable",), ("--disable",), ("--status",),
-                     ("--unknown", "two words", "")):
-            with self.subTest(args=args):
-                result = self.run_check(*args)
-                self.assertEqual(result.returncode, 17, result.stderr)
-                self.assertEqual(result.stdout.splitlines(), ["--windows", *args])
-                self.assertEqual(result.stderr, "kit diagnostic\n")
-
-    def test_missing_launcher_is_reported_once(self):
-        result = self.run_check("--plan")
-        self.assertEqual((result.returncode, result.stdout), (1, ""))
-        self.assertEqual(len(result.stderr.splitlines()), 1)
-        self.assertIn("codex-as", result.stderr)
-
-
 class IntegrationIsolation(unittest.TestCase):
     def test_new_kit_variables_cannot_reach_fixture_launchers(self):
         with mock.patch.dict(os.environ, {"CODING_AGENT_KIT_FUTURE_OPTION": "caller", "_CODING_AGENT_KIT_FUTURE_OPTION": "caller"}):
@@ -154,7 +113,7 @@ class IntegrationIsolation(unittest.TestCase):
 @needs_kit
 @unittest.skipIf(os.name == "nt", "coding-agent-kit is Unix only")
 class ManagedKit(IsolatedHome):
-    def preview_policy(self, *command):
+    def test_deployed_policy_selects_the_expected_accounts_offline(self):
         config = self.home / ".config/coding-agent-kit/config.toml"
         config.parent.mkdir(parents=True, mode=0o700)
         shutil.copyfile(KIT_CONFIG, config)
@@ -163,22 +122,15 @@ class ManagedKit(IsolatedHome):
             path.write_text("not a login")
             path.chmod(0o600)
         env = {"HOME": str(self.home), "PATH": self.env["PATH"]}
-        result = subprocess.run(command, cwd=self.cwd, env=env, stdin=subprocess.DEVNULL,
-                                capture_output=True, text=True, timeout=10)
+        result = subprocess.run([self.command_bin / "codex-as", "--windows", "--json"],
+                                cwd=self.cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                text=True, timeout=10)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         self.assertFalse((self.home / ".local/state").exists())
         self.assertFalse((self.home / ".codex").exists())
         self.assertFalse((self.home / ".config/systemd").exists())
-        return result.stdout
-
-    def test_offline_plan_contract_of_the_managed_launcher(self):
-        output = self.preview_policy(self.command_bin / "codex-as", "--window-plan")
-        self.assertEqual(json.loads(output), {"version": 1, "accounts": {
+        self.assertEqual(json.loads(result.stdout), {"version": 1, "accounts": {
             name: {"state": "idle", "next_at": None} for name in WINDOW_ACCOUNTS}})
-
-    @unittest.skipUnless(sys.platform == "linux", "Lab system PATH")
-    def test_lab_shortcut_previews_the_deployed_policy_offline(self):
-        self.assertTrue(self.preview_policy("/bin/bash", WINDOW_CHECK, "--plan").strip())
 
     def test_launchers_report_the_same_main_commit(self):
         versions = []

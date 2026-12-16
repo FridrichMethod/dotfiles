@@ -469,11 +469,10 @@ none.
 
 The kit tests its launchers, window scheduler and Claude helpers.
 `tests/ai-integration.sh` runs `tests/test_ai_integration.py` to verify
-the five weekly opt-ins and 10% reserves. On Unix a fake launcher checks
-that Lab's shortcut pins the deployed paths and forwards arguments,
-output and exit status. With an installed kit the suite previews the
-shared policy in a temporary home and, on Linux, runs the shortcut's
-`--plan` offline. No test enables a host schedule or sends a model request.
+the five weekly opt-ins and 10% reserves. With an installed kit the
+suite runs `codex-as --windows --json` in a temporary home and checks
+that the deployed policy selects only those accounts. This offline
+query creates no usage records, Codex home or systemd units.
 
 The same suite checks the fzf-tab account preview, the alias files and the
 real `settings.json`, whose configured status line and hook commands must load their required

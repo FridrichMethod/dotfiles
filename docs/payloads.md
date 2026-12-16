@@ -358,11 +358,13 @@ passes too early makes the hook update an item that was never installed.
 
 ## The kit on a dotfiles host
 
-The kit documents itself in its
-[README](https://github.com/FridrichMethod/coding-agent-kit): account views,
-login, completion, concurrency, takeover, resume, the account details, the
-optional configuration file and the `CODING_AGENT_KIT_*` variables. What
-dotfiles adds:
+Dotfiles calls the [kit](https://github.com/FridrichMethod/coding-agent-kit)
+installer through `dotfiles payloads sync kit` and deploys account policy
+through chezmoi. The kit owns the wrapper design, CLI, completions,
+account handling, usage checks, runtime state and systemd units. Add
+reusable behavior and options to the kit. Select accounts and reserves
+here, and call the public kit commands directly. Keep wrapper aliases,
+private state readers and scheduling code out of dotfiles.
 
 - The Claude and Codex settings and their modify templates
   ([ai-config.md](ai-config.md)) stay in this repository; the kit needs
@@ -405,34 +407,23 @@ tables select weekly starts for `ayting`, `lc1113`, `stanford`, `szdai` and
 apply. Use one name per login and workspace. Although the configuration
 is shared across Unix roles, run these checks only on `lab-ubuntu`.
 
-Only Lab receives `~/.local/bin/check-codex-windows`. It forwards arguments
-to the installed `codex-as --windows` with the deployed configuration at
-`~/.config/coding-agent-kit/config.toml` and state under `~/.local/state`.
-The kit reads the account selection, checks eligibility, records attempts
-and manages the optional systemd schedule. Run `dotfiles payloads sync kit`
-if the installed launcher lacks `--windows`.
-
 ### Event-driven checks
 
-When migrating an active dotfiles schedule, run the **old**
-`check-codex-windows --disable` before replacing the shortcut. Confirm
-`systemctl --user is-active dotfiles-codex-windows.path` reports inactive.
-Remove any separate cron entry for this batch before opting in.
-
-The shortcut defaults to an offline preview. Applying dotfiles, syncing
-the kit and logging in never opt a host into scheduling.
+Use the installed `codex-as` with the default configuration and state
+paths on Lab. Deploying the policy, updating the kit or logging in
+never enables the schedule.
 
 ```sh
-check-codex-windows             # Preview each account offline
-check-codex-windows --plan      # Show the next target in UTC
-check-codex-windows --status    # Inspect the installed schedule
+codex-as --windows             # Preview the configured accounts offline
+codex-as --windows --plan      # Show the next target in UTC
+codex-as --windows --status    # Inspect the actual user schedule
 ```
 
 **Both `--now` and `--enable` can spend quota immediately.** Use
-`check-codex-windows --now` for a single check or
-`check-codex-windows --enable` to let the kit schedule future starts too.
-Verify the result with `--status`. Stop scheduling with
-`check-codex-windows --disable`. See the kit's
+`codex-as --windows --now` for a single check or
+`codex-as --windows --enable` to schedule future starts too. Verify
+delivery with `codex-as --windows --status`. Stop scheduling with
+`codex-as --windows --disable`. See the kit's
 [scheduled window starts](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/codex-as.md#scheduled-window-starts)
 for timing, login requirements and troubleshooting.
 

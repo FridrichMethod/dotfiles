@@ -404,13 +404,13 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   tracked Codex config to change the shared layout; other TUI preferences
   remain local. A live edit of an owned key stops login updates at that file
   until it is [reconciled](docs/ai-config.md#reconciling-an-owned-key).
-- &#x1F6E0;&#xFE0F; **coding-agent-kit.** The kit supplies account launchers, completions and
-  Claude helpers on Linux, macOS and WSL. Dotfiles sets usage reserves and
-  selects [weekly Codex windows](docs/payloads.md#weekly-codex-checks-on-lab).
-  On Lab, `check-codex-windows` forwards to `codex-as --windows` for an
-  offline preview. The kit owns the [optional schedule](docs/payloads.md#event-driven-checks).
-  Use `--plan` for the next target and `--status` for the schedule's actual
-  state. Both `--enable` and `--now` can spend quota.
+- &#x1F6E0;&#xFE0F; **coding-agent-kit.** Dotfiles calls the kit's installer
+  with `dotfiles payloads sync kit` and deploys the
+  [account policy](docs/payloads.md#the-kit-on-a-dotfiles-host) on Linux,
+  macOS and WSL. The kit provides launchers, completions, Claude helpers
+  and scheduling. Run `codex-as --windows` directly for an offline preview.
+  Enable [weekly checks](docs/payloads.md#weekly-codex-checks-on-lab)
+  only on Lab. Both `--enable` and `--now` can spend quota.
   Native Windows skips kit installation and checks. Its helper commands
   exit 0 without running helpers. Missing Unix helpers fail visibly.
 

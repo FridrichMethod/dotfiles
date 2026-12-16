@@ -334,6 +334,8 @@ class SourceContractTests(unittest.TestCase):
             # role manages them.
             self.assertEqual({path for path in managed_files for kit in KIT_PATHS
                               if path == kit or path.startswith(kit + "/")}, set())
+            self.assertEqual({path for path in managed_files if path.startswith(".config/coding-agent-kit/")},
+                             set() if role == "win" else {".config/coding-agent-kit/config.toml"})
             self.assertEqual(managed_files, set(expected))
             directories = fixture.run("managed", "--include=dirs", "--nul-path-separator")
             self.assert_success(directories)

@@ -30,7 +30,7 @@ weekly = "off"
 five_hour = "off"
 weekly = "off"
 
-# Allow weekly starts. Opt in to scheduling only on Lab with check-codex-windows --enable.
+# Opt in to scheduling only on lab-ubuntu with codex-as --windows --enable.
 [window_start.ayting]
 weekly = true
 five_hour = false
