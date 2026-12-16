@@ -212,6 +212,11 @@ function Set-FixtureHealthy {
         (Join-Path $Fixture.LocalAppData 'awesome-skills/claude.json') = '{}'
         (Join-Path $Fixture.Home 'miniconda3/Scripts/conda.exe') = ''
     }
+    foreach ($client in '.codex', '.claude') {
+        foreach ($file in 'SKILL.md', 'references/style-guide.md', '.mplplots.json') {
+            $files[(Join-Path $Fixture.Home "$client/skills/mplplots/$file")] = 'fixture'
+        }
+    }
     foreach ($path in $files.Keys) {
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
         [IO.File]::WriteAllText($path, $files[$path])
@@ -931,6 +936,11 @@ exit 0
         $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true } @{ DOTFILES_PAYLOAD_ITEMS = 'kit nope skills' }
         Assert-True ($run.Lines -contains "warn`tpayloads`tai`tnot installed: nope (no windows-probe row): run sync-payloads ITEM`tdocs/bootstrap.md H7-payloads") "unknown item row: $($run.Stdout)"
         [IO.File]::WriteAllText($pymolPy, '')
+        $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true }
+        Assert-True ($run.Lines -contains "ok`tpayloads`tai`tinstalled: pymol, skills, mplplots`t-") "default payloads row: $($run.Stdout)"
+        [IO.File]::Delete((Join-Path $fixture.Home '.claude/skills/mplplots/references/style-guide.md'))
+        $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true } @{ DOTFILES_PAYLOAD_ITEMS = 'mplplots' }
+        Assert-True ($run.Lines -contains "warn`tpayloads`tai`tnot installed: mplplots: run sync-payloads ITEM`tdocs/bootstrap.md H7-payloads") "partial skill: $($run.Stdout)"
     }
 
     Test-Case 'doctor statuses match scripts/commands/doctor.sh: human fails in selected tiers, ok and skip have no fix' {

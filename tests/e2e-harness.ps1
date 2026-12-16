@@ -1179,7 +1179,7 @@ try {
     Test-Case 'Invoke-E2EStepPayloads: doctor failures retain their exit code even after an installed payloads row' {
         $header = "status`tid`ttier`tdetail`tfix"
         foreach ($doctorCode in @(124, 1, 2)) {
-            foreach ($payloadLine in @("ok`tpayloads`tai`tinstalled: pymol, skills`t-", '')) {
+            foreach ($payloadLine in @("ok`tpayloads`tai`tinstalled: pymol, skills, mplplots`t-", '')) {
                 [void](New-DryRun)
                 Add-Run 0 @('[dotfiles] [ok] skills: install done')
                 $output = @($header)
@@ -1198,8 +1198,8 @@ try {
     Test-Case 'Invoke-E2EStepPayloads: dotfiles.ps1 payloads sync, then a successful doctor and its payloads row decide' {
         $header = "status`tid`ttier`tdetail`tfix"
         [void](New-DryRun)
-        Add-Run 0 @('[dotfiles] [ok] pymol: install done', '[dotfiles] [ok] skills: install done')
-        Add-Run 0 @($header, "ok`tgit`tcore`t2.51.0`t-", "ok`tpayloads`tai`tinstalled: pymol, skills`t-")
+        Add-Run 0 @('[dotfiles] [ok] pymol: install done', '[dotfiles] [ok] skills: install done', '[dotfiles] [ok] mplplots: install done')
+        Add-Run 0 @($header, "ok`tgit`tcore`t2.51.0`t-", "ok`tpayloads`tai`tinstalled: pymol, skills, mplplots`t-")
         $script:ProcessModes.Enqueue('backend')
         Use-DryRun { Invoke-E2EStepPayloads }
         Assert-Equal (@($script:PwshCalls | ForEach-Object { "$($_.Script) $($_.Arguments) $($_.Timeout)" }) -join '; ') `
@@ -1208,7 +1208,7 @@ try {
         Assert-Equal $call.Arguments "-NoProfile -NonInteractive -File $(Join-Path $E2E['Home'] '.local/bin/dotfiles.ps1') payloads sync" 'explicit installed launcher in a fresh process'
         Assert-Equal "$($call.WorkingDirectory) $($call.Timeout)" "$($E2E['Home']) 2700" 'installed payload sync outside the checkout, with its original timeout'
         Assert-Equal "$(@(Get-SummaryRows)[0].Status) $(@(Get-SummaryRows)[0].Detail)" `
-            'pass exit 0; doctor payloads ok: installed: pymol, skills' 'every payload installed'
+            'pass exit 0; doctor payloads ok: installed: pymol, skills, mplplots' 'every payload installed'
 
         [void](New-DryRun)
         Add-Run 0 @()

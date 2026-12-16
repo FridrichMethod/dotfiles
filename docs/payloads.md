@@ -18,6 +18,7 @@ Each repository's README documents what it installs and the state it keeps.
 | `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | `~/.pymolrc` and `~/.pymolrc.py` | the same two files in `$HOME` |
 | `skills` | [awesome-skills](https://github.com/FridrichMethod/awesome-skills) | Skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
 | `shk` | [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) | [Shared CLI and both site skills](#sherlock-kit) for workstations, Sherlock and Marlowe | skipped |
+| `mplplots` | [mplplots](https://github.com/FridrichMethod/mplplots) | [Publication figure skill](#mplplots) in `~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/` | the same two directories in `$HOME` |
 
 `home/.policy/claude-settings.json` runs the helpers by their home-relative
 path, for example
@@ -41,17 +42,20 @@ rejects duplicate rows and unknown fields.
 | --- | --- |
 | `unix-probe`, `windows-probe` | succeeds once the item is installed; until then the backend runs its install command, after that its update command |
 | `unix-install`, `windows-install` | First install. Windows skips items without a `windows-install` row (`kit` and `shk`) and reports an explicit request for either with exit 0. |
-| `unix-update`, `windows-update` | Optional update command. All four items reuse the install command for updates. |
-| `person-status` | A stop that needs a person. Exit 3 covers local PyMOL rc edits, a conflicting sherlock-kit destination, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
+| `unix-update`, `windows-update` | Optional update command. All items reuse the install command for updates. |
+| `person-status` | A stop that needs a person. Exit 3 covers local PyMOL rc edits, a conflicting sherlock-kit or mplplots destination, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
 
 The Unix backend evaluates `unix-*` entries in POSIX `sh`. The Windows
 backend evaluates `windows-*` entries in PowerShell 7. Each backend provides
 one installer helper.
 
 - `payload_script INTERPRETER SOURCE [ARG...]` (sh) and
-  `Invoke-DotfilesPayloadScript SOURCE [ARG...]` (PowerShell, which runs the
-  script in a child `pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File`)
-  run SOURCE with ARG and return its exit status. A URL is downloaded first
+  `Invoke-DotfilesPayloadScript SOURCE [ARG...]` (PowerShell) run SOURCE with
+  ARG and return its exit status. The Unix `python3` interpreter and PowerShell's
+  `.py` handler both use `-I -B` to isolate imports and suppress bytecode.
+  PowerShell runs `.ps1` scripts in a child
+  `pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File`.
+  A URL is downloaded first
   (curl, else wget with timeout/gtimeout; PowerShell uses .NET HttpClient), never piped into a shell, so a
   failed or empty download runs nothing. It goes, under the name it was
   published with, into a fresh directory of the temporary directory that
@@ -126,7 +130,8 @@ profile or schedule installs or updates a payload repo. The frontend invokes
 the internal backend directly with `--now`; the backend keeps no state of its own.
 
 ```sh
-sync-payloads [kit] [pymol] [skills] [shk]                # home/dot_aliases; follows the chezmoi config
+sync-payloads [kit] [pymol] [skills] [shk] [mplplots]     # uses the chezmoi config
+dotfiles sync mplplots                                    # only the figure skill
 dotfiles sync shk                                         # only sherlock-kit and its skills
 sync-skills                                               # sync-payloads skills
 dotfiles payloads sync [ITEM...]                         # default: DOTFILES_PAYLOAD_ITEMS
@@ -149,14 +154,14 @@ a public interface. Public commands retain the backend's status and maintenance
 refusal: `dotfiles: payload update refused during maintenance.` and exit 1.
 
 A run takes the items it is given, else those of `DOTFILES_PAYLOAD_ITEMS`
-(unset: all four; set but empty: none), and exits 1 before anything runs
+(all five when unset, none when empty), and exits 1 before anything runs
 when one is unknown.
 For each item in order it runs the install command while the item's probe
 fails and the update command once it passes, with stdin closed, and ends the
 item with one line:
 
 - exit 0: `kit: install done` or `kit: update done`;
-- exit 75, which coding-agent-kit, sherlock-kit and awesome-skills return while
+- exit 75, which coding-agent-kit, sherlock-kit, mplplots and awesome-skills return while
   another run holds their lock (PyMOLScripts takes none): the info line
   `kit: another run holds its lock; run sync-payloads kit again once it has
   finished`, and no failure;
@@ -200,8 +205,8 @@ override.
 
 `scripts/commands/payloads-sync.ps1` is the internal Windows backend: the
 tail of `home/Documents/PowerShell/profile.ps1` runs only the update
-hook. Its items are those with a `windows-install` row, PyMOLScripts and
-awesome-skills. Naming `kit` or `shk` as an argument or in
+hook. Its items are those with a `windows-install` row, PyMOLScripts,
+awesome-skills and mplplots. Naming `kit` or `shk` as an argument or in
 `DOTFILES_PAYLOAD_ITEMS` reports that the item is unavailable on native
 Windows and skips it without a failure. It keeps the Unix contract:
 `DOTFILES_PAYLOAD_ITEMS`, `DOTFILES_PAYLOAD_TIMEOUT`, install or update in the
@@ -220,7 +225,7 @@ refuses to update from an ordinary shell. From an elevated session they run
 but warn first.
 
 ```powershell
-sync-payloads [pymol] [skills]   # profile functions, defined in interactive non-agent sessions
+sync-payloads [pymol] [skills] [mplplots]   # profile function in interactive non-agent sessions
 sync-skills
 & "$HOME/.local/bin/dotfiles.ps1" payloads sync [ITEM...]
 & $HOME\dotfiles\dotfiles.ps1 payloads sync [ITEM...] # explicit checkout, before configuration
@@ -246,7 +251,7 @@ Never elevate payload installation.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `DOTFILES_PAYLOAD_ITEMS` | `kit pymol skills shk` on Unix, `pymol skills` on native Windows | Space-separated items to sync by default and check in the doctor. An empty value selects none. Native Windows skips items without a `windows-install` row. |
+| `DOTFILES_PAYLOAD_ITEMS` | `kit pymol skills shk mplplots` on Unix, `pymol skills mplplots` on native Windows | Space-separated items to sync by default and check in the doctor. An empty value selects none. Native Windows skips items without a `windows-install` row. |
 | `DOTFILES_PAYLOAD_TIMEOUT` | `60` | the bound in seconds for each installer script download |
 
 Set them in the environment your terminals and ssh sessions start with: every
@@ -337,7 +342,7 @@ and their contract documentation together, in one reviewed change:
 2. For each item, check that the probe tests a path the installer creates and
    keeps for as long as the install exists; that the install row runs the
    documented bootstrap command with the documented arguments and the
-   interpreter the README pipes it to (`sh` or `bash`); and that the update
+   interpreter the README specifies. Check that the update
    row runs the documented update command, or is absent when the install
    command is also the update. Do the same for the `windows-*` rows.
 3. Run `bash tests/payload-update.sh`, then on a real host `sync-payloads` and
@@ -346,6 +351,25 @@ and their contract documentation together, in one reviewed change:
 
 A probe that never passes makes every run reinstall the item; a probe that
 passes too early makes the hook update an item that was never installed.
+
+## mplplots
+
+Run `dotfiles sync mplplots` to install or refresh just the publication figure
+skill. A default sync includes it on Unix and native Windows. `sync-skills`
+continues to select awesome-skills alone.
+
+Dotfiles downloads the [upstream installer](https://github.com/FridrichMethod/mplplots#agent-skill)
+from `main` and runs `install_skill.py --client all` with isolated Python 3.11
+or newer. The installer resolves `main` with Git once, then downloads both
+documents at that commit. Each personal directory, `~/.codex/skills/mplplots/`
+and `~/.claude/skills/mplplots/`, holds `SKILL.md`, `references/style-guide.md`
+and a `.mplplots.json` receipt as regular files. No local checkout is needed.
+Install the Python package in the project that draws the figures.
+
+The offline doctor checks both directories and all six files. A sync repairs
+missing documents and preserves local edits. On a conflict, inspect the named
+path and preserve any local work before retrying. After an interruption, follow
+the [installer recovery notes](https://github.com/FridrichMethod/mplplots/blob/main/docs/coding-agents.md#personal-installation).
 
 ## Sherlock Kit
 
@@ -450,9 +474,10 @@ readlink ~/.local/bin/codex-as                  # a path in the kit's managed ro
 codex-as --version                              # coding-agent-kit X.Y.Z (managed main-<full-commit-id>, channel main)
 shk --version                                   # sherlock-kit with its Git commit
 ls -l ~/.pymolrc ~/.pymolrc.py                  # regular files
+ls -la ~/.codex/skills/mplplots ~/.claude/skills/mplplots
 ```
 
-On Windows: `sync-payloads` (PyMOLScripts and awesome-skills) and
+On Windows, use `sync-payloads` (PyMOLScripts, awesome-skills and mplplots) and
 `.\dotfiles.ps1 doctor`.
 
 Loopback download fixtures cover a server that stalls after headers and a

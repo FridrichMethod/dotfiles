@@ -236,7 +236,7 @@ for name in .zshrc .profile .gitconfig; do
 done
 # The payload repos as their installers leave them (config/payloads.tsv
 # probes): the kit's managed root and Claude helpers, PyMOL's rc files and
-# the skills data directory, and the shk executable and personal skills.
+# the skills data directory, the shk executable and the personal skills.
 mkdir -p "$TEST_HOME/.local/share/coding-agent-kit/current" "$TEST_HOME/.claude/coding-agent-kit" \
     "$TEST_HOME/.local/share/awesome-skills"
 printf '#!/bin/sh\n' >"$TEST_HOME/.local/share/coding-agent-kit/current/install.sh"
@@ -251,6 +251,11 @@ for client in .codex .claude; do
         mkdir -p "$TEST_HOME/$client/skills/$skill"
         printf 'fixture\n' >"$TEST_HOME/$client/skills/$skill/SKILL.md"
     done
+    skill_dir=$TEST_HOME/$client/skills/mplplots
+    mkdir -p "$skill_dir/references"
+    printf 'fixture\n' >"$skill_dir/SKILL.md"
+    printf 'guide\n' >"$skill_dir/references/style-guide.md"
+    printf '{}\n' >"$skill_dir/.mplplots.json"
 done
 for helper in statusline notify check-git-hooks; do
     printf '// fixture\n' >"$TEST_HOME/.claude/coding-agent-kit/$helper.cjs"
@@ -450,7 +455,7 @@ assert_row desk-tool warn 'not found; no terminal' 'docs/bootstrap.md S6-kitty'
 assert_row nerd-font warn
 assert_row host-tool warn
 assert_row psfzf skip '' -
-assert_row payloads ok 'installed: kit, pymol, skills, shk' -
+assert_row payloads ok 'installed: kit, pymol, skills, shk, mplplots' -
 for id in login-tool lmod mac-clt mac-alt win-only gh-auth claude-auth codex-auth zsh-smoke; do
     assert_no_row "$id"
 done
@@ -832,6 +837,26 @@ mv "$TEST_TMP/marlowe.hidden" "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKI
 run_doctor payloads-both-skills DOTFILES_PAYLOAD_ITEMS=shk -- --host marlowe --tsv
 assert_row payloads ok 'installed: shk' -
 ! grep -q unexpected-shk-call "$EVENT_LOG" || case_fail 'doctor executed shk'
+# A missing ownership record or a link into a checkout must not pass the
+# offline probe, even if the link resolves to the correct files.
+skill_dir=$TEST_HOME/.claude/skills/mplplots
+mv "$skill_dir/.mplplots.json" "$TEST_TMP/ownership.hidden"
+run_doctor payloads-missing-owner DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-ubuntu --tsv
+assert_row payloads warn "not installed: mplplots: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+mv "$TEST_TMP/ownership.hidden" "$skill_dir/.mplplots.json"
+skill_dir=$TEST_HOME/.codex/skills/mplplots
+for entry in "$TEST_HOME/.codex" "$TEST_HOME/.codex/skills" "$skill_dir" "$skill_dir/references" \
+    "$skill_dir/references/style-guide.md" "$skill_dir/SKILL.md" "$skill_dir/.mplplots.json"; do
+    mv "$entry" "$TEST_TMP/linked-item"
+    ln -s "$TEST_TMP/linked-item" "$entry"
+    run_doctor "payloads-link-${entry##*/}" DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-ubuntu --tsv
+    assert_rc 0
+    assert_row payloads warn "not installed: mplplots: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+    rm "$entry"
+    mv "$TEST_TMP/linked-item" "$entry"
+done
+run_doctor payloads-mplplots DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-ubuntu --tsv
+assert_row payloads ok 'installed: mplplots' -
 run_doctor payloads-short -- --host lab-ubuntu --tsv
 assert_rc 0
 assert_row payloads warn "not installed: ~/.claude/coding-agent-kit/notify.cjs, pymol: $SYNC_ADVICE; until the kit and its helpers are installed, Claude's status line is blank and its hooks fail without blocking" \

@@ -43,7 +43,8 @@ REAL_CURL=$(command -v curl) || {
 REMOTE=$TEST_TMP/remote
 FIXTURE=$TEST_TMP/repo
 mkdir -p "$TEST_TMP/bin" "$FIXTURE/scripts/commands" "$FIXTURE/lib" "$FIXTURE/config" \
-    "$REMOTE/coding-agent-kit/main" "$REMOTE/PyMOLScripts/main" "$REMOTE/awesome-skills/main" "$REMOTE/sherlock-kit/main"
+    "$REMOTE/coding-agent-kit/main" "$REMOTE/PyMOLScripts/main" "$REMOTE/awesome-skills/main" \
+    "$REMOTE/sherlock-kit/main" "$REMOTE/mplplots/main"
 cp "$REPO_ROOT/scripts/commands/payloads-sync.sh" "$FIXTURE/scripts/commands/"
 cp "$REPO_ROOT/dotfiles" "$FIXTURE/dotfiles"
 # The guard and .chezmoiroot make the fixture a source a chezmoi config can name.
@@ -151,7 +152,31 @@ for client in .codex .claude; do
     done
 done
 SH
+cat >"$REMOTE/mplplots/main/install_skill.py" <<'PY'
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+assert sys.flags.isolated and sys.flags.dont_write_bytecode
+assert sys.argv[1:] == ["--client", "all"]
+assert sys.stdin.read() == ""
+with open(os.environ["EVENTS"], "a") as events:
+    print("mplplots-install", file=events)
+subprocess.run(["record-cwd", "mplplots"], check=True)
+status = int(os.environ.get("FAKE_MPLPLOTS_STATUS", 0))
+if status:
+    sys.exit(status)
+for client in (".codex", ".claude"):
+    root = Path.home() / client / "skills" / "mplplots"
+    (root / "references").mkdir(parents=True, exist_ok=True)
+    (root / "SKILL.md").write_text("skill\n")
+    (root / "references/style-guide.md").write_text("guide\n")
+    (root / ".mplplots.json").write_text("{}\n")
+PY
 chmod +x "$TEST_TMP/bin/curl" "$TEST_TMP/bin/record-cwd"
+# Keep the runner's Python available even if /usr/bin/python3 is missing or old.
+ln -s "$(command -v python3)" "$TEST_TMP/bin/python3"
 CASE=0
 # new_home: a fresh HOME and event log for the next case.
 new_home() {
@@ -165,7 +190,7 @@ new_home() {
 }
 
 # in_env COMMAND...: COMMAND in the case's home, with the fakes and only the
-# system tools on PATH.
+# system tools and the test runner's Python on PATH.
 in_env() {
     env HOME="$HOME_DIR" PATH="$TEST_TMP/bin:/usr/bin:/bin" EVENTS="$EVENTS" \
         REAL_CURL="$REAL_CURL" TMPDIR="$TEST_TMP" "$@"
@@ -237,7 +262,9 @@ now
 expect_events "kit-install [--managed --channel main] stdin=[]
 pymol-install []
 skills-install [] bash=yes
-shk-install [] stdin=[]"
+shk-install [] stdin=[]
+mplplots-install"
+expect_line "$OUT" '[dotfiles] [step] mplplots: installing'
 expect_line "$OUT" '[dotfiles] [step] shk: installing'
 expect_line "$OUT" '[dotfiles] [step] kit: installing'
 expect_line "$OUT" '[dotfiles] [ok] skills: install done'
@@ -254,7 +281,9 @@ expect_events 'kit-install [--managed --channel main] stdin=[]
 new-bootstrap
 pymol-install []
 skills-install [] bash=yes
-shk-install [] stdin=[]'
+shk-install [] stdin=[]
+mplplots-install'
+expect_line "$OUT" '[dotfiles] [step] mplplots: updating'
 expect_line "$OUT" '[dotfiles] [step] shk: updating'
 expect_line "$OUT" '[dotfiles] [step] kit: updating'
 expect_line "$OUT" '[dotfiles] [ok] kit: update done'
@@ -280,6 +309,27 @@ expect_text "$OUT" 'shk: another run holds its lock'
 FAKE_SHK_STATUS=3 now shk
 [[ "$STATUS" == 1 ]] || fail 'a Sherlock kit conflict succeeded'
 expect_text "$ERR" 'shk: stopped for a person (exit 3)'
+
+# The skill has ordinary copies in both clients. A missing file triggers
+# installation again. Explicit selection must not run the other payloads.
+for client in .codex .claude; do
+    skill_dir=$HOME_DIR/$client/skills/mplplots
+    for file in SKILL.md references/style-guide.md; do
+        rm "$skill_dir/$file"
+        : >"$EVENTS"
+        printf 'not for the installer\n' | in_env "$FIXTURE/dotfiles" sync mplplots >"$OUT" 2>"$ERR" ||
+            fail 'sync mplplots failed'
+        expect_events 'mplplots-install'
+        expect_line "$OUT" '[dotfiles] [step] mplplots: installing'
+        [[ -f "$skill_dir/$file" && ! -L "$skill_dir/$file" ]] || fail "missing copy: $skill_dir/$file"
+    done
+done
+FAKE_MPLPLOTS_STATUS=75 now mplplots
+[[ "$STATUS" == 0 ]] || fail 'a busy mplplots installer failed sync'
+expect_text "$OUT" 'mplplots: another run holds its lock'
+FAKE_MPLPLOTS_STATUS=3 now mplplots
+[[ "$STATUS" == 1 ]] || fail 'a conflicting mplplots install succeeded'
+expect_text "$ERR" 'mplplots: stopped for a person (exit 3)'
 
 # A failed bootstrap download must not run the installed copy or try a
 # later download. A lock held by another kit update is still exit 75.
@@ -334,7 +384,8 @@ FAKE_KIT_STATUS=1 now
 expect_events 'kit-install [--managed --channel main] stdin=[]
 pymol-install []
 skills-install [] bash=yes
-shk-install [] stdin=[]'
+shk-install [] stdin=[]
+mplplots-install'
 RERUN="'$FIXTURE/dotfiles' payloads sync"
 expect_text "$ERR" "[dotfiles] [error] kit: install failed (exit 1); retry with: $RERUN kit"
 FAKE_PYMOL_STATUS=75 now pymol
@@ -430,10 +481,10 @@ new_home
 mkdir "$TEST_TMP/caller"
 printf 'planted\n' >"$TEST_TMP/caller/json.py"
 pushd "$TEST_TMP/caller" >/dev/null
-now kit pymol skills shk
+now kit pymol skills shk mplplots
 popd >/dev/null
 [[ "$STATUS" == 0 ]] || fail 'the installs from a planted working directory failed'
-for item in kit pymol skills shk; do
+for item in kit pymol skills shk mplplots; do
     read -r cwd <"$EVENTS.$item-cwd" || fail "the $item fake recorded no working directory"
     [[ "$cwd" == / ]] || fail "$item's download ran in $cwd, not in /"
 done
@@ -461,9 +512,9 @@ if PATH=/usr/bin:/bin git --version >/dev/null 2>&1; then
         PATH=/usr/bin:/bin git rev-parse --absolute-git-dir 2>/dev/null) || :
     [[ -n "$found" && "$found" -ef "$TEST_TMP/.git" ]] ||
         fail "git does not find the planted $TEST_TMP/.git from below it (found [$found]); the check proves nothing"
-    PROBE_GIT=1 now kit pymol skills shk
+    PROBE_GIT=1 now kit pymol skills shk mplplots
     [[ "$STATUS" == 0 ]] || fail 'the installs beside a planted TMPDIR/.git failed'
-    for item in kit pymol skills shk; do
+    for item in kit pymol skills shk mplplots; do
         found=$(cat "$EVENTS.$item-git") || fail "the $item fake did not probe git"
         [[ -z "$found" || ! "$found" -ef "$TEST_TMP/.git" ]] ||
             fail "git run by the $item installer found the planted $TEST_TMP/.git from $(cat "$EVENTS.$item-cwd")"
@@ -508,6 +559,11 @@ env HOME="$HOME_DIR" PATH="$TEST_TMP/bare" EVENTS="$EVENTS" TMPDIR="$TEST_TMP" \
     "$TEST_TMP/bare/sh" "$FIXTURE/scripts/commands/payloads-sync.sh" --now pymol >"$OUT" 2>"$ERR" || STATUS=$?
 [[ "$STATUS" == 1 ]] || fail 'a run without curl or wget succeeded'
 expect_text "$ERR" 'neither curl nor wget is installed'
+STATUS=0
+env HOME="$HOME_DIR" PATH="$TEST_TMP/bare" EVENTS="$EVENTS" TMPDIR="$TEST_TMP" \
+    "$TEST_TMP/bare/sh" "$FIXTURE/scripts/commands/payloads-sync.sh" --now mplplots >"$OUT" 2>"$ERR" || STATUS=$?
+[[ "$STATUS" == 1 ]] || fail 'an mplplots sync without Python succeeded'
+expect_text "$ERR" 'python3 is not installed'
 
 # The aliases run the --now mode through the source the chezmoi config
 # names; sync-skills is sync-payloads skills.

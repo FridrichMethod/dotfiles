@@ -65,7 +65,7 @@ usage() {
         'payloads sync')
             printf '%s\n' 'Usage: dotfiles payloads sync [ITEM...]' \
                 '       dotfiles sync [ITEM...]' \
-                'Unix items: kit, pymol, skills, shk (CLI and both cluster skills).' \
+                'Unix items: kit, pymol, skills, shk (CLI and both cluster skills), mplplots (figure skill).' \
                 'Install or update the selected items from the latest commit on main.' \
                 'Omit ITEM to use backend defaults. Maintenance blocks execution.' \
                 '  -h, --help        Show this help'

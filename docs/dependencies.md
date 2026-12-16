@@ -146,6 +146,10 @@ once per user for [cluster access](hosts.md#cluster-access). Its installer uses
 Git and Python 3.11 or newer. A fresh home can run dotfiles and install the
 payloads without an existing `shk`.
 
+`dotfiles sync mplplots` uses Git and Python 3.11 or newer on Unix and Windows
+to install the [publication figure skill](payloads.md#mplplots). Drawing figures
+requires the project's own mplplots environment.
+
 ### Desktop tier
 
 | Tool | Hosts | When absent |

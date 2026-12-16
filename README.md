@@ -245,7 +245,7 @@ flowchart LR
 | &#x1F33F; **Git and SSH** | A shared `~/.gitconfig` that includes a per-host `~/.gitconfig_local` and reads the global ignore `~/.gitignore_global`; `~/.ssh/config` includes `~/.ssh/config.d/*.conf`, split by concern | [Conventions](AGENTS.md#git-and-ssh-conventions) |
 | &#x1F916; **AI agents** | Global Claude Code and Codex guides, portable settings, Codex exec-policy rules and status lines for both | [AI configuration](#ai-assistant-configuration) |
 | &#x1F512; **Secrets** | Selected static secrets as builtin-age ciphertext, deployed only to enrolled homes | [Secrets](docs/secrets.md) |
-| &#x1F4E6; **Payloads** | coding-agent-kit, PyMOLScripts, awesome-skills and sherlock-kit, installed on request | [Payload repos](#payload-repos) |
+| &#x1F4E6; **Payloads** | coding-agent-kit, PyMOLScripts, awesome-skills, sherlock-kit and mplplots, installed on request | [Payload repos](#payload-repos) |
 
 <details>
 <summary><b>&#x1F9E9; tmux notes</b></summary>
@@ -429,12 +429,14 @@ update the defaults for this host, or name the items to include.
 | &#x1F9EC; `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | PyMOL start-up configuration |
 | &#x1F9E0; `skills` | [awesome-skills](https://github.com/FridrichMethod/awesome-skills) | The Claude Code and Codex skill library |
 | `shk` | [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) | Shared `shk` command and Sherlock and Marlowe skills for both agents on Unix workstations and clusters |
+| `mplplots` | [mplplots](https://github.com/FridrichMethod/mplplots) | [Personal publication figure skill](docs/payloads.md#mplplots) for Codex and Claude Code |
 
 ```sh
-dotfiles sync shk                                  # only the CLI and its two site skills
-dotfiles payloads sync [kit] [pymol] [skills] [shk] # full command
-sync-payloads [kit] [pymol] [skills] [shk]          # interactive shortcut
-sync-skills                                        # awesome-skills only
+dotfiles sync mplplots                                         # only the figure skill
+dotfiles sync shk                                              # only the CLI and its two site skills
+dotfiles payloads sync [kit] [pymol] [skills] [shk] [mplplots] # full command
+sync-payloads [kit] [pymol] [skills] [shk] [mplplots]          # interactive shortcut
+sync-skills                                                    # awesome-skills only
 ```
 
 Each explicit sync follows the latest commit on each selected repository's
@@ -450,7 +452,11 @@ installer.
 
 On native Windows use `dotfiles payloads sync`, these profile functions, or
 `& CHECKOUT\dotfiles.ps1 payloads sync` in an ordinary, unelevated PowerShell.
-Windows syncs PyMOLScripts and awesome-skills.
+Windows syncs PyMOLScripts, awesome-skills and mplplots.
+
+`dotfiles sync mplplots` installs ordinary files in `~/.codex/skills/mplplots/` and
+`~/.claude/skills/mplplots/`. The skill works without a source checkout. Install
+the plotting package in each project that uses it.
 
 On Unix, including Sherlock and Marlowe, the `shk` item puts the command in
 `~/.local/bin` and both site skills in `~/.codex/skills` and `~/.claude/skills`.
@@ -511,7 +517,7 @@ deploys 29 regular files and no POSIX shell files. The
 | &#x1F504; [Login updates](docs/updates.md) | What the login update runs, what it refuses, maintenance and adding files |
 | &#x1F41A; [Shell startup](docs/shell.md) | zsh, Bash and PowerShell startup, PATH ordering, prompts and tmux |
 | &#x1F916; [AI configuration](docs/ai-config.md) | Modify templates, merge ownership and the permission policy |
-| &#x1F4E6; [Payload repos](docs/payloads.md) | How dotfiles calls the four installers and checks the files they provide |
+| &#x1F4E6; [Payload repos](docs/payloads.md) | How dotfiles calls the installers and checks the files they provide |
 | &#x1F512; [Secrets](docs/secrets.md) | Enrolling hosts and secrets with chezmoi's builtin age |
 | &#x1F9F1; [Dependencies](docs/dependencies.md) | Required and optional tools and the version floors |
 | &#x1F9EA; [Testing](docs/testing.md) | Prerequisites, focused suites, CI and the opt-in bootstrap end-to-end runs |
