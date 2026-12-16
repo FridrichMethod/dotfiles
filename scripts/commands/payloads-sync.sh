@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install or update the payload repos (coding-agent-kit, PyMOLScripts,
-# awesome-skills, sherlock-kit) in the foreground, through the install and update
+# awesome-skills, sherlock-kit, mplplots) in the foreground, through the install and update
 # commands of config/payloads.tsv; each repo owns its installation, updates
 # and locking (docs/payloads.md has the whole contract).
 #
@@ -9,7 +9,7 @@
 # failed. Only a person runs it: no login or schedule does, it starts no
 # background run and it keeps no state of its own. Knobs:
 # DOTFILES_PAYLOAD_ITEMS (the items without arguments; default: kit pymol
-# skills shk), DOTFILES_PAYLOAD_TIMEOUT (seconds per installer download, default 60).
+# skills shk mplplots), DOTFILES_PAYLOAD_TIMEOUT (seconds per installer download, default 60).
 #
 # Any call without --now first prints one usage line on stderr and exits 2
 # before anything else, maintenance included.
@@ -189,6 +189,10 @@ payload_script() {
             set -- "$source" "$@"
             ;;
     esac
+    # Keep Python installers independent of user packages and the download directory.
+    if [ "$interpreter" = python3 ]; then
+        set -- -I -B "$@"
+    fi
     script_status=0
     (cd / && exec "$interpreter" "$@" </dev/null) || script_status=$?
     unstage
@@ -227,7 +231,7 @@ run() {
 
 if [ "$#" -eq 0 ]; then
     # shellcheck disable=SC2086 # a word list; set -f keeps it from globbing
-    set -- ${DOTFILES_PAYLOAD_ITEMS-kit pymol skills shk}
+    set -- ${DOTFILES_PAYLOAD_ITEMS-kit pymol skills shk mplplots}
 fi
 for item in "$@"; do
     known "$item" ||

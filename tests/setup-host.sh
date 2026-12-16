@@ -837,7 +837,7 @@ expect_text check-fresh out 'H1-locale done'
 expect_line check-fresh 'HUMAN-BEGIN H1-fcitx5 gui'
 expect_line check-fresh 'HUMAN-BEGIN H7-chsh chsh'
 expect_line check-fresh 'HUMAN-BEGIN H7-payloads judgment'
-expect_text check-fresh out '# coding-agent-kit, PyMOLScripts, awesome-skills and sherlock-kit install and update only on request through their own installers (config/payloads.tsv)'
+expect_text check-fresh out '# coding-agent-kit, PyMOLScripts, awesome-skills, sherlock-kit and mplplots install and update only on request through their own installers (config/payloads.tsv)'
 expect_text check-fresh out 'the latest commit on main'
 # A home without a chezmoi config: sync-payloads refuses there, so only the
 # line is named.
@@ -867,7 +867,13 @@ for repo in coding-agent-kit PyMOLScripts awesome-skills sherlock-kit; do
     [ "$repo" != coding-agent-kit ] || installer=$TEST_TMP/payload-kit-installer.sh
     printf 'https://raw.githubusercontent.com/FridrichMethod/%s/main/install.sh\t%s\n' "$repo" "$installer"
 done >"$TEST_TMP/payload-url-map.tsv"
-env -i HOME="$TEST_TMP/payload-home" PATH="$FAKE_BIN:/usr/bin:/bin" EVENT_LOG="$EVENT_LOG" \
+mplplots_url=https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py
+printf 'pass\n' >"$TEST_TMP/install_skill.py"
+printf '%s\t%s\n' "$mplplots_url" "$TEST_TMP/install_skill.py" >>"$TEST_TMP/payload-url-map.tsv"
+# Only the payload command should see the runner's Python.
+mkdir "$TEST_TMP/payload-bin"
+ln -s "$(command -v python3)" "$TEST_TMP/payload-bin/python3"
+env -i HOME="$TEST_TMP/payload-home" PATH="$FAKE_BIN:$TEST_TMP/payload-bin:/usr/bin:/bin" EVENT_LOG="$EVENT_LOG" \
     CURL_ARGS_LOG="$CURL_ARGS_LOG" URL_MAP="$TEST_TMP/payload-url-map.tsv" \
     REAL_GIT="$REAL_GIT" GIT_CONFIG_GLOBAL="$GITCONFIG" GIT_CONFIG_NOSYSTEM=1 \
     sh -c "$PAYLOAD_LINE" >/dev/null 2>&1 || fail 'H7-payloads command failed'
@@ -875,6 +881,7 @@ for repo in coding-agent-kit PyMOLScripts awesome-skills sherlock-kit; do
     expect_event "curl:https://raw.githubusercontent.com/FridrichMethod/$repo/main/install.sh"
 done
 expect_event 'kit-install --managed --channel main'
+expect_event "curl:$mplplots_url"
 grep -Fq -- '--connect-timeout 10 --max-time 60' "$CURL_ARGS_LOG" || fail 'the payload downloads are not bounded'
 
 # On a home with a chezmoi config the payload line runs the hook of the
@@ -904,7 +911,7 @@ expect_line payloads-config-invalid "# maintenance is active, or this checkout c
 ! grep -Eq '^[^#].*dotfiles payloads sync$' "$TEST_TMP/payloads-config-invalid.out" ||
     fail 'payloads-config-invalid: the H7-payloads block names a hook'
 expect_no_text payloads-config-invalid out '# rerun the line below'
-expect_text payloads-config-invalid out "H7-payloads human not installed: kit, pymol, skills, shk: run $FIXTURE/dotfiles payloads sync ITEM;"
+expect_text payloads-config-invalid out "H7-payloads human not installed: kit, pymol, skills, shk, mplplots: run $FIXTURE/dotfiles payloads sync ITEM;"
 # Under maintenance every hook refuses, so a config that resolves leaves the
 # same notes.
 write_case_config "$FIXTURE"

@@ -181,7 +181,7 @@ function Get-DoctorStructuralResults {
 
 function Get-DoctorPayloadResult {
     # Each item of DOTFILES_PAYLOAD_ITEMS (default: those with a
-    # windows-install row of config/payloads.tsv, pymol skills) that installs
+    # windows-install row of config/payloads.tsv, pymol skills mplplots) that installs
     # here passes its windows-probe row. Only a person installs the payload
     # repos, so every shortfall names what to run and only warns:
     # sync-payloads where the chezmoi config resolves, else this checkout's

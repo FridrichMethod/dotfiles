@@ -64,7 +64,7 @@ Value options also accept --name=VALUE. Exit 3 means work remains.
 Usage: dotfiles payloads sync [ITEM...]
        dotfiles sync [ITEM...]
 Install or update the selected items from the latest commit on main.
-Windows supports pymol and skills. Omit ITEM to use backend defaults.
+Windows supports pymol, skills and mplplots. Omit ITEM to use backend defaults.
 Maintenance blocks execution.
   --help, -h      Show this help.
 '@

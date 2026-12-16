@@ -479,7 +479,7 @@ bootstrap_payload_source() {
 }
 
 # bootstrap_check_payloads ROOT: each item of DOTFILES_PAYLOAD_ITEMS
-# (default kit pymol skills shk) passes its unix-probe row of
+# (default kit pymol skills shk mplplots) passes its unix-probe row of
 # ROOT/config/payloads.tsv and an installed kit left the Claude helpers. Only
 # a person installs the payload repos, so every shortfall names what to run
 # and only warns. Advice names the selected public frontend, with ROOT
@@ -491,7 +491,7 @@ bootstrap_check_payloads() {
         bootstrap_check_result warn "no readable $config"
         return 0
     fi
-    items="${DOTFILES_PAYLOAD_ITEMS-kit pymol skills shk} "
+    items="${DOTFILES_PAYLOAD_ITEMS-kit pymol skills shk mplplots} "
     while [ -n "$items" ]; do
         item=${items%% *}
         items=${items#* }

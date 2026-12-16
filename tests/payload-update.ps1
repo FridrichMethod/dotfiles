@@ -3,7 +3,7 @@
 # the real config/payloads.tsv with its raw.githubusercontent.com prefix
 # pointed at a temporary directory. PowerShell's $HOME is the account's
 # profile on Windows whatever HOME says, so the fixture copy of the config
-# also reads the PyMOL rc files from DOTFILES_TEST_PAYLOAD_HOME, where the
+# also reads PyMOL and mplplots files from DOTFILES_TEST_PAYLOAD_HOME, where the
 # fakes write; every other path is under LOCALAPPDATA, which the cases set.
 # Nothing here writes outside the temporary directory or reaches a network.
 [CmdletBinding()]
@@ -16,7 +16,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $pwsh = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('dotfiles-payload-ps-' + [Guid]::NewGuid().ToString('N'))
 $names = @('LOCALAPPDATA', 'DOTFILES_TEST_PAYLOAD_HOME', 'PAYLOAD_EVENTS', 'FAKE_PYMOL_STATUS', 'FAKE_SKILLS_STATUS',
-    'DOTFILES_PAYLOAD_ITEMS', 'DOTFILES_PAYLOAD_TIMEOUT', 'TEMP', 'TMP', 'TMPDIR', 'HOME')
+    'FAKE_MPLPLOTS_STATUS', 'DOTFILES_PAYLOAD_ITEMS', 'DOTFILES_PAYLOAD_TIMEOUT', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'PATH')
 $saved = @{}
 foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 $script:Passed = 0
@@ -52,6 +52,7 @@ try {
     $base = 'file://' + $(if ($slashed.StartsWith('/')) { '' } else { '/' }) + $slashed + '/'
     $config = [IO.File]::ReadAllText((Join-Path $repoRoot 'config/payloads.tsv'))
     Assert-True ($config.Contains('https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.ps1')) 'config/payloads.tsv no longer downloads PyMOLScripts from raw.githubusercontent.com/FridrichMethod'
+    Assert-True ($config.Contains('https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py')) 'mplplots must download its skill installer from main'
     Assert-True (-not ($config -match "(?m)^(kit|shk)`twindows-")) 'A Unix-only payload has a Windows installer or probe.'
     $config = $config.Replace('https://raw.githubusercontent.com/FridrichMethod/', $base).Replace('Join-Path $HOME ', 'Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME ')
     Assert-True (-not ($config -match 'https?://')) 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod'
@@ -111,6 +112,26 @@ Write-Output 'skills-update: fake output'
 if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int]`$env:FAKE_SKILLS_STATUS) }
 "@)
 '@
+    Write-Fixture (Join-Path $remote 'mplplots/main/install_skill.py') @'
+import os
+import sys
+from pathlib import Path
+
+assert sys.flags.isolated and sys.dont_write_bytecode and sys.version_info >= (3, 11)
+script = Path(__file__)
+assert script.name == "install_skill.py" and list(script.parent.iterdir()) == [script]
+events = Path(os.environ["PAYLOAD_EVENTS"])
+with events.open("a", encoding="utf-8") as log:
+    print(f"mplplots-install [{' '.join(sys.argv[1:])}]", file=log)
+Path(f"{events}.mplplots-cwd").write_text(str(Path.cwd()), encoding="utf-8")
+if os.environ.get("FAKE_MPLPLOTS_STATUS"):
+    sys.exit(int(os.environ["FAKE_MPLPLOTS_STATUS"]))
+for client in (".codex", ".claude"):
+    target = Path(os.environ["DOTFILES_TEST_PAYLOAD_HOME"]) / client / "skills/mplplots"
+    (target / "references").mkdir(parents=True, exist_ok=True)
+    for name in ("SKILL.md", "references/style-guide.md", ".mplplots.json"):
+        (target / name).write_text("fixture", encoding="utf-8")
+'@
     # The working directory a child started in $PSHOME sees, in the spelling
     # PowerShell and the process report (a symlink resolved, say).
     Push-Location -LiteralPath $PSHOME
@@ -140,7 +161,8 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
     function Invoke-Hook($Case, [string[]]$Arguments, [hashtable]$Environment = @{}, [string]$Hook = $hook) {
         $values = @{ LOCALAPPDATA = $Case.Data; DOTFILES_TEST_PAYLOAD_HOME = $Case.Home; PAYLOAD_EVENTS = $Case.Events
             TEMP = Join-Path $Case.Root 'tmp'; TMP = Join-Path $Case.Root 'tmp'; TMPDIR = Join-Path $Case.Root 'tmp'
-            FAKE_PYMOL_STATUS = $null; FAKE_SKILLS_STATUS = $null; DOTFILES_PAYLOAD_ITEMS = $null; DOTFILES_PAYLOAD_TIMEOUT = $null }
+            FAKE_PYMOL_STATUS = $null; FAKE_SKILLS_STATUS = $null; FAKE_MPLPLOTS_STATUS = $null; PATH = $saved.PATH
+            DOTFILES_PAYLOAD_ITEMS = $null; DOTFILES_PAYLOAD_TIMEOUT = $null }
         if (-not $IsWindows) { $values['HOME'] = $Case.Home }
         foreach ($key in $Environment.Keys) { $values[$key] = $Environment[$key] }
         foreach ($key in $values.Keys) { Set-TestVariable $key $values[$key] }
@@ -158,7 +180,7 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
     }
     # The default items are those with a windows-install row, in config order.
     $skillsEvent = 'skills-install [--non-interactive] [--profile] [workstation]'
-    $installAll = "pymol-install []`n$skillsEvent"
+    $installAll = "pymol-install []`n$skillsEvent`nmplplots-install [--client all]"
 
     Test-Case '-Now installs in config order and reapplies Workstation on update' {
         $case = New-Case
@@ -166,6 +188,8 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
         Assert-True ($run.Code -eq 0) $run.Text
         Assert-True ((Get-Events $case) -ceq $installAll) "events: $(Get-Events $case); output: $($run.Text)"
         Assert-True ($run.Text.Contains('[dotfiles] [step] pymol: installing')) $run.Text
+        Assert-True ($run.Text.Contains('[dotfiles] [step] mplplots: installing')) $run.Text
+        Assert-True ([IO.File]::ReadAllText("$($case.Events).mplplots-cwd") -eq $pshomeCwd[1]) 'Python ran outside PSHOME'
         Assert-True (-not $run.Text.Contains('kit')) "the default items named the kit: $($run.Text)"
         Clear-Events $case
         $run = Invoke-Hook $case @('-Now', 'skills', 'pymol')
@@ -173,6 +197,32 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
         Assert-True ($run.Text.Contains('[dotfiles] [ok] skills: update done')) $run.Text
         Assert-True (-not @(Get-ChildItem -LiteralPath (Join-Path $case.Root 'tmp') -Filter 'dotfiles-payload-*').Count) 'a download was left behind'
         Assert-NoState $case 'a -Now run'
+    }
+    Test-Case 'mplplots updates both skill copies and propagates Python installer exits' {
+        $case = New-Case
+        $run = Invoke-Hook $case @('-Now', 'mplplots')
+        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq 'mplplots-install [--client all]') $run.Text
+        $run = Invoke-Hook $case @('-Now', 'mplplots')
+        Assert-True ($run.Code -eq 0 -and $run.Text.Contains('mplplots: update done')) $run.Text
+        [IO.File]::Delete((Join-Path $case.Home '.codex/skills/mplplots/references/style-guide.md'))
+        $run = Invoke-Hook $case @('-Now', 'mplplots')
+        Assert-True ($run.Code -eq 0 -and $run.Text.Contains('mplplots: install done')) $run.Text
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ FAKE_MPLPLOTS_STATUS = '3' }
+        Assert-True ($run.Code -eq 1 -and $run.Text.Contains('mplplots: stopped for a person (exit 3)')) $run.Text
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ FAKE_MPLPLOTS_STATUS = '75' }
+        Assert-True ($run.Code -eq 0 -and $run.Text.Contains('mplplots: another run holds its lock')) $run.Text
+        Assert-True (-not @(Get-ChildItem -LiteralPath (Join-Path $case.Root 'tmp') -Filter 'dotfiles-payload-*').Count) 'Python installer left staging behind'
+    }
+    Test-Case 'an unavailable Python is named and no Python installer runs' {
+        $case = New-Case
+        $bin = Join-Path $case.Root 'bin'
+        [void][IO.Directory]::CreateDirectory($bin)
+        if (-not $IsWindows) {
+            # The off-Windows download helper uses mkdir to protect its staging directory.
+            Copy-Item -LiteralPath (Get-Command mkdir -CommandType Application -TotalCount 1).Source -Destination $bin
+        }
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $bin }
+        Assert-True ($run.Code -eq 1 -and $run.Text.Contains('Python 3.11 or newer') -and (Get-Events $case) -ceq '') $run.Text
     }
     Test-Case 'the Unix tools are not available on native Windows' {
         $case = New-Case

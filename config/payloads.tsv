@@ -10,15 +10,16 @@
 #   unix-install     the first-install command; an item without a
 #   windows-install  windows-install row is not available on native Windows
 #                    (kit and shk run on Linux, macOS and WSL)
-#   unix-update      optional update command. All four repositories use
+#   unix-update      optional update command. All repositories use
 #   windows-update   their install command for updates by default.
 #   person-status    an exit status with which the repo stops for a person,
 #                    which the hook and the doctor word as such; its message
 #                    names what to do (3 for a PyMOL rc edit, an interrupted
-#                    skills update or a conflicting Sherlock installation)
+#                    skills update or a conflicting shk or mplplots install)
 # The probes test each documented installation. Check the account kit's
 # managed root (current/install.sh), PyMOL's two rc files, awesome-skills'
-# ownership manifests or library clone, and shk with both skills per agent.
+# ownership manifests or library clone, shk with both skills per agent and
+# the managed mplplots files in both personal skill directories.
 # Unix values are POSIX sh and Windows values PowerShell 7. The hook
 # evaluates them with these download helpers:
 #   payload_script INTERPRETER SOURCE [ARG...]       (sh)
@@ -27,8 +28,8 @@
 # within DOTFILES_PAYLOAD_TIMEOUT seconds into a fresh private temporary
 # directory that holds nothing else and is removed afterwards, never piping
 # it into a shell, run it with ARG in / (PowerShell: in $PSHOME; never in
-# the caller's directory or the download's) and return its exit status (75:
-# another run holds that repo's lock).
+# the caller's directory or the download's) and return its exit status (75
+# means another run holds that repo's lock). Python uses -I -B.
 kit	unix-probe	test -f "${XDG_DATA_HOME:-$HOME/.local/share}/coding-agent-kit/current/install.sh"
 kit	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/coding-agent-kit/main/install.sh --managed --channel main
 pymol	person-status	3
@@ -44,3 +45,8 @@ skills	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubuserconte
 shk	person-status	3
 shk	unix-probe	test -f "$HOME/.local/bin/shk" && test -x "$HOME/.local/bin/shk" && test -f "$HOME/.codex/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit-marlowe/SKILL.md"
 shk	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/sherlock-kit/main/install.sh
+mplplots	person-status	3
+mplplots	unix-probe	(for client in .codex .claude; do d="$HOME/$client/skills/mplplots"; for dir in "$HOME/$client" "$HOME/$client/skills" "$d" "$d/references"; do test -d "$dir" && test ! -L "$dir" || exit 1; done; for file in "$d/SKILL.md" "$d/references/style-guide.md" "$d/.mplplots.json"; do test -f "$file" && test ! -L "$file" || exit 1; done; done)
+mplplots	unix-install	payload_script python3 https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py --client all
+mplplots	windows-probe	foreach ($client in '.codex', '.claude') { $root = Join-Path $HOME $client; foreach ($rel in '.', 'skills', 'skills/mplplots', 'skills/mplplots/references', 'skills/mplplots/SKILL.md', 'skills/mplplots/references/style-guide.md', 'skills/mplplots/.mplplots.json') { $entry = Get-Item -LiteralPath (Join-Path $root $rel) -Force -ErrorAction Stop; if (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or ($entry.PSIsContainer -ne ($rel -notmatch '\.(md|json)$'))) { return $false } } }; return $true
+mplplots	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py' --client all

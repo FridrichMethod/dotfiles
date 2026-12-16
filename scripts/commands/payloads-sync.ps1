@@ -7,7 +7,7 @@
         & ./dotfiles.ps1 payloads sync [ITEM...]
 
     installs each absent item of config/payloads.tsv and updates each
-    installed one through the repo's own install.ps1, in the foreground, and
+    installed one through the repo's own installer, in the foreground, and
     exits 1 when one failed. Only the items with a windows-install row
     install here. A run that names kit or shk reports the skip on native
     Windows (exit 0). The profile's sync-payloads and sync-skills functions
@@ -18,7 +18,7 @@
     Any call without -Now prints one usage line on stderr and exits 2.
 .NOTES
     DOTFILES_PAYLOAD_ITEMS lists the items without arguments (default: those
-    with a windows-install row, pymol skills); DOTFILES_PAYLOAD_TIMEOUT
+    with a windows-install row, pymol skills mplplots); DOTFILES_PAYLOAD_TIMEOUT
     bounds each download in seconds (default 60). Exit 75, a repo's own
     lock, is no failure.
 #>
@@ -84,11 +84,25 @@ $PayloadFailed = & { try {
         catch { } # No valid config: the explicit checkout frontend.
     }
 
+    function Get-PayloadPython {
+        # Skip Store aliases and keep looking if an older Python comes first.
+        $names = if ($IsWindows) { 'python.exe', 'python3.exe' } else { 'python3', 'python' }
+        foreach ($app in (Get-Command -Name $names -CommandType Application -All -ErrorAction Ignore)) {
+            if ($app.Source -match '[/\\]Microsoft[/\\]WindowsApps[/\\]') { continue }
+            try {
+                & $app.Source -I -B -c 'import sys; sys.exit(sys.version_info < (3, 11))' *> $null
+                if ($?) { return $app.Source }
+            }
+            catch { continue }
+        }
+        throw 'Python 3.11 or newer (python or python3) is required on PATH'
+    }
+
     $script:PayloadOffline = $false
     function Invoke-DotfilesPayloadScript {
         # SOURCE [ARG...], for the windows-* rows: run SOURCE, a URL first
         # downloaded within the timeout or an installed script, in a child
-        # pwsh with ARG, and return its exit status. A download goes into a
+        # pwsh or isolated Python with ARG, and return its exit status. A download goes into a
         # fresh directory of its own that only this account can enter,
         # removed afterwards: PyMOLScripts' and awesome-skills' installers
         # read files beside themselves as a checkout's, which another user
@@ -135,7 +149,7 @@ $PayloadFailed = & { try {
                     if ($LASTEXITCODE -ne 0) { $staging = $null; throw 'cannot create a temporary directory' }
                 }
                 # Named as published, so the installer's own path reads as in its README.
-                $file = Join-Path $staging $(if ($source -match '/([A-Za-z0-9_-][A-Za-z0-9._-]*\.ps1)$') { $Matches[1] } else { 'install.ps1' })
+                $file = Join-Path $staging $(if ($source -match '/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:ps1|py))$') { $Matches[1] } else { 'install.ps1' })
                 if ($source -like 'file:*') { Copy-Item -LiteralPath ([Uri]$source).LocalPath -Destination $file -ErrorAction Stop }
                 else {
                     # Buffer the complete response under HttpClient's total
@@ -157,7 +171,13 @@ $PayloadFailed = & { try {
             $file = (Get-Item -LiteralPath $file -Force -ErrorAction Stop).FullName
             Push-Location -LiteralPath $PSHOME -ErrorAction Stop
             $pushed = $true
-            & $pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file @rest 2>&1 | ForEach-Object { Write-Host "$_" }
+            if ($file -like '*.py') {
+                $python = Get-PayloadPython
+                & $python -I -B $file @rest 2>&1 | ForEach-Object { Write-Host "$_" }
+            }
+            else {
+                & $pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file @rest 2>&1 | ForEach-Object { Write-Host "$_" }
+            }
             return $LASTEXITCODE
         }
         catch {

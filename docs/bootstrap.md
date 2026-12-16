@@ -17,7 +17,7 @@ need no root, and prints everything that needs a person (sudo, a browser login,
 a GUI dialog, a Slurm allocation, a login-shell change, a judgment call) as a
 HUMAN block instead of running it. Profiles and the login update never
 install a tool; only these entry points do, and only when you run them. (This
-repository's four first-party payload repos install and update, through their
+repository's first-party payload repos install and update, through their
 own installers, only when a person runs the payload command; no login,
 profile or schedule does; see [H7-payloads](#h7-payloads-payload-repos).)
 
@@ -2030,8 +2030,9 @@ interactive `claude` or `codex`.
 
 ### H7-payloads: Payload repos
 
-Every host gets PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py`) and awesome-skills
-(`~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills/awesome-skills`).
+Every host gets PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py`), awesome-skills
+(`~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills/awesome-skills`) and
+the [mplplots figure skill](payloads.md#mplplots) for both agents.
 Unix hosts also get coding-agent-kit (account launchers and Claude helpers)
 and sherlock-kit (the shared `shk` command and both site skills).
 A person runs `dotfiles sync` or `dotfiles payloads sync` in the
@@ -2054,7 +2055,7 @@ selects the items a run without arguments installs and the doctor checks.
   `.\dotfiles.ps1 doctor --host win`): each selected item passes its probe, and on
   Unix the `shk` probe checks the executable and both skills for each agent.
   An installed coding-agent-kit has its three checked helpers in `~/.claude/coding-agent-kit/`
-  (`scripts/commands/doctor.ps1` checks only PyMOLScripts and awesome-skills). A shortfall only
+  (`scripts/commands/doctor.ps1` checks PyMOLScripts, awesome-skills and mplplots). A shortfall only
   warns and names public payload advice. Unix doctor prints a quoted explicit
   checkout frontend with `payloads sync ITEM`; the source helper selects the
   configured checkout when usable, and doctor retains its own checkout if
@@ -2073,7 +2074,7 @@ selects the items a run without arguments installs and the doctor checks.
   from, and only a note under maintenance or while the config does not
   resolve. In an interactive shell with the dotfiles applied,
   `sync-payloads [ITEM...]` does the same and
-  `sync-skills` runs only the skills; they run the configured checkout's
+  `sync-skills` selects only awesome-skills. Both run the configured checkout's
   frontend, refuse a config the guard refuses, and in a home without a config
   refuse with an explicit checkout CLI recovery path. The frontend supplies
   the internal foreground sentinel; a backend call without it prints public

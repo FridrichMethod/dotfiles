@@ -292,7 +292,7 @@ class UnixCLI(unittest.TestCase):
             self.assertEqual(self.argv(), [flag])
 
     def test_payload_sync_adds_now_once(self):
-        for items in ([], ["shk"]):
+        for items in ([], ["shk"], ["mplplots"]):
             result = self.run_cli("sync", *items)
             self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
             self.assertEqual(self.argv(), ["--now", *items])

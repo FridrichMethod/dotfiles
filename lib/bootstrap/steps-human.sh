@@ -368,7 +368,7 @@ step_H7_payloads_plan() {
     local source
     steps_block_begin H7-payloads judgment
     printf '%s\n' \
-        '# coding-agent-kit, PyMOLScripts, awesome-skills and sherlock-kit install and update only on request through their own installers (config/payloads.tsv)' \
+        '# coding-agent-kit, PyMOLScripts, awesome-skills, sherlock-kit and mplplots install and update only on request through their own installers (config/payloads.tsv)' \
         '# each follows the latest commit on main and downloads its installer from raw.githubusercontent.com/FridrichMethod'
     if ! source=$(bootstrap_payload_source "$STEPS_ROOT"); then
         printf '%s\n' "# maintenance is active, or this checkout cannot resolve this home's ~/.config/chezmoi/chezmoi.toml (the doctor's chezmoi-config row says which); once neither holds, rerun this setup command"

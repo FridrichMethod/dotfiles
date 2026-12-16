@@ -526,7 +526,9 @@ too) prints one usage line on stderr and exits 2; none writes state, and a
 login through `home/dot_profile` runs no installer. `--now` installs the
 default items in config order with stdin closed. Both payload suites check
 the exact [Workstation arguments](payloads.md#skills) received by the fake
-skills installer on the first run and on update. The `dotfiles sync shk`
+skills installer on the first run and on update. The `dotfiles sync mplplots`
+case checks isolated Python execution, both personal skill directories and
+the handling of missing documents and local conflicts. The `dotfiles sync shk`
 case checks selection and recreation of missing CLI and personal skill links
 using a fake installer. A second run picks up a
 changed kit bootstrap from `main` and passes `--managed --channel main`
@@ -558,7 +560,7 @@ one-second download budget. curl and wget run under a one-second
 timeout bounds the whole request, including its first use in a new `pwsh`
 process, and both stay below the stalled and the trickled body.
 `tests/payload-update.ps1` covers the PowerShell twin the same way, with the
-items that have a `windows-install` row (PyMOLScripts and awesome-skills): a
+items that have a `windows-install` row (PyMOLScripts, awesome-skills and mplplots). A
 call without `-Now` (none, a bare item or an unknown argument) prints one
 usage line and exits 2, under maintenance too; a run naming
 `kit` or `shk` reports its absence and runs nothing for it. The retry
@@ -892,7 +894,7 @@ step in `summary.tsv`:
    (`& "$HOME/.local/bin/dotfiles.ps1" payloads sync` on `win`), on every host, whether or
    not its profile prints the H7-payloads block, which stays a skipped
    reminder where it does. Unix includes coding-agent-kit and sherlock-kit.
-   All hosts install PyMOLScripts and awesome-skills. Each uses its GitHub
+   All hosts install PyMOLScripts, awesome-skills and mplplots. Each uses its GitHub
    repository's installer from `main` as `config/payloads.tsv` declares,
    within the 45-minute block limit. It must exit 0, and the doctor's `payloads` row
    (`--tsv`) must then be `ok` and name what it found installed. On Windows,
