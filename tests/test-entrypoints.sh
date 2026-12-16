@@ -234,8 +234,6 @@ need = {
     'claude-customizations': ['home/.policy/claude-settings.json', 'tests/claude-customizations.cjs'],
     'ai-integration': ['.claude/settings.json', 'home/.policy/claude-settings.json', 'home/dot_zsh_aliases',
                        'home/dot_local/bin/executable_check-codex-windows', 'home/dot_config/coding-agent-kit/config.toml',
-                       'home/dot_config/coding-agent-kit/window_plan.py', 'home/dot_config/coding-agent-kit/window_schedule.py',
-                       'tests/test_codex_schedule.py',
                        'home/dot_bash_aliases', 'home/dot_oh-my-zsh/custom/fzf-tab.zsh'],
     'host-overlays': ['home/.hosts/wsl-ubuntu/.config/bash/.bashrc', 'home/.hosts/lab-ubuntu/.config/zsh/.zshrc',
                       'home/.hosts/mac/.config/sh/.profile', 'home/dot_aliases',

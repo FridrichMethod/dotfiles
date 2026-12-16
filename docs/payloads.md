@@ -399,82 +399,42 @@ dotfiles adds:
 
 ### Weekly Codex checks on Lab
 
-The shared Unix kit configuration enables weekly starts for `ayting`,
-`lc1113`, `stanford`, `szdai` and `zihanz`. Five-hour starts stay off.
-The 10% reserves on both limits still apply. Keep one name per login
-and workspace, and run checks only on `lab-ubuntu`. If a kit still warns
-about `window_start`, update it with `dotfiles payloads sync kit`.
+In `home/dot_config/coding-agent-kit/config.toml`, the `[window_start.NAME]`
+tables select weekly starts for `ayting`, `lc1113`, `stanford`, `szdai` and
+`zihanz`. Five-hour starts stay off. The 10% reserves on both limits still
+apply. Use one name per login and workspace. Although the configuration
+is shared across Unix roles, run these checks only on `lab-ubuntu`.
 
-Only Lab receives `~/.local/bin/check-codex-windows`. The command always
-uses `~/.config/coding-agent-kit/config.toml` and the state under
-`~/.local/state`, even when the caller overrides the kit or XDG paths.
-Run it without arguments or with `--dry-run` for an offline preview in UTC.
-It checks the five names above against `codex-as --list` and runs the
-enrolled accounts in parallel.
-A missing account or failed check makes the batch exit 1 after the other
-checks finish. Unlisted names cannot get a request from the batch.
-
-`check-codex-windows --now` checks once and can spend quota. It calls
-`codex-as --start-window NAME` for each selected account. The kit targets
-15 seconds after a recorded reset and can wait up to 60 seconds for that
-time. A missing or stale reading needs a normal guarded session first.
-The kit records attempts, so a failed confirmation can also require a
-normal session. See the [kit's window checks](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/account-launchers.md#starting-a-codex-usage-window).
+Only Lab receives `~/.local/bin/check-codex-windows`. It forwards arguments
+to the installed `codex-as --windows` with the deployed configuration at
+`~/.config/coding-agent-kit/config.toml` and state under `~/.local/state`.
+The kit reads the account selection, checks eligibility, records attempts
+and manages the optional systemd schedule. Run `dotfiles payloads sync kit`
+if the installed launcher lacks `--windows`.
 
 ### Event-driven checks
 
-Lab can schedule the next known deadline with its existing systemd user
-manager. Applying dotfiles leaves this feature off. The login hooks never
-activate it. Use only one host and remove any separate cron
-entry for this batch before opting in. Run `dotfiles payloads sync kit` if
-`codex-as --window-plan` is unavailable.
+When migrating an active dotfiles schedule, run the **old**
+`check-codex-windows --disable` before replacing the shortcut. Confirm
+`systemctl --user is-active dotfiles-codex-windows.path` reports inactive.
+Remove any separate cron entry for this batch before opting in.
+
+The shortcut defaults to an offline preview. Applying dotfiles, syncing
+the kit and logging in never opt a host into scheduling.
 
 ```sh
-check-codex-windows --plan       # Offline earliest target, in UTC
-check-codex-windows --enable     # Opt in, including any eligible overdue requests
-systemctl --user list-timers --all dotfiles-codex-alarm.timer
+check-codex-windows             # Preview each account offline
+check-codex-windows --plan      # Show the next target in UTC
+check-codex-windows --status    # Inspect the installed schedule
 ```
 
-Enabling this feature **can spend quota immediately and on future resets**.
-The initial plan must be readable. If an account has no guarded reading,
-use it normally with its reserve first. A reset stored by another machine
-cannot move this host's alarm until a local guarded session learns of it.
-
-The batch reads [the kit's offline plan](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/codex-as.md#window-plan-and-change-notifications)
-once for all enabled names. It keeps only the five Lab names. At a wake it
-rechecks eligibility, runs `--start-window` only for due accounts in parallel
-and reads back the next times after any attempt. An active reserve can
-defer a check. A failed account does not discard other deadlines. A request
-still due after a failed launch waits for another event or operator action.
-An already recorded attempt stays protected by the kit. If the entire
-initial query fails and no future date remains, one recovery check runs
-90 seconds later. A second failure waits for another event. This recovery
-never retries a submitted prompt.
-
-The user manager owns one absolute `OnCalendar` date in
-`$XDG_RUNTIME_DIR/systemd/user/dotfiles-codex-alarm.timer.d/next.conf`.
-With no eligible time it has no calendar alarm. The timer also watches
-clock changes. It lets the machine sleep. A deadline missed in suspend
-is processed on resume. After a reboot the initial check runs when the
-user manager starts, typically on login. A logged-out user without
-lingering has no running manager. See [systemd timers](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
-
-`--enable` writes the user units under `~/.config/systemd/user`. The
-`dotfiles-codex-windows.path` watch starts an initial check and watches
-for the kit's `guard/window-events/pending` marker. The planner removes
-the marker before reading the plan so a new change during a check survives.
-A configuration watch and the timer both signal through that marker.
-The two services run only for individual events. There is no minute job,
-resident Python process or periodic network query.
-
-To investigate, use `journalctl --user -u dotfiles-codex-windows.service`
-and compare `--plan` with the loaded timer. Rerun `--enable` to request a
-fresh decision. Check for other timer drop-ins first. The helper refuses
-conflicting settings and will not overwrite unrelated unit definitions.
-
-Use `check-codex-windows --disable` to stop delivery and remove the
-runtime date. This leaves the unit definitions inactive and preserves
-guarded usage and previous attempts.
+**Both `--now` and `--enable` can spend quota immediately.** Use
+`check-codex-windows --now` for a single check or
+`check-codex-windows --enable` to let the kit schedule future starts too.
+Verify the result with `--status`. Stop scheduling with
+`check-codex-windows --disable`. See the kit's
+[scheduled window starts](https://github.com/FridrichMethod/coding-agent-kit/blob/main/docs/codex-as.md#scheduled-window-starts)
+for timing, login requirements and troubleshooting.
 
 ## Verify
 

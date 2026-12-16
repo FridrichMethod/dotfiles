@@ -30,7 +30,7 @@ weekly = "off"
 five_hour = "off"
 weekly = "off"
 
-# Only an explicit --start-window call can use quota. Run checks on Lab alone.
+# Allow weekly starts. Opt in to scheduling only on Lab with check-codex-windows --enable.
 [window_start.ayting]
 weekly = true
 five_hour = false

@@ -148,7 +148,7 @@ repos:
         entry: tests/ai-integration.sh
         language: script
         pass_filenames: false
-        files: ^(\.claude/settings\.json|home/(\.policy/.*|dot_claude/.*|dot_codex/.*|dot_oh-my-zsh/custom/fzf-tab\.zsh|dot_zsh_aliases|dot_bash_aliases|dot_config/coding-agent-kit/.*|dot_local/bin/executable_check-codex-windows)|tests/(ai-integration\.sh|test_ai_integration\.py|test_codex_schedule\.py))$|^tests/lib/environment\.(sh|ps1)$
+        files: ^(\.claude/settings\.json|home/(\.policy/.*|dot_claude/.*|dot_codex/.*|dot_oh-my-zsh/custom/fzf-tab\.zsh|dot_zsh_aliases|dot_bash_aliases|dot_config/coding-agent-kit/config\.toml|dot_local/bin/executable_check-codex-windows)|tests/(ai-integration\.sh|test_ai_integration\.py))$|^tests/lib/environment\.(sh|ps1)$
         types: []
       - id: payload-update
         name: payload repo hook behavior

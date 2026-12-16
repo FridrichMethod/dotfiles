@@ -1,9 +1,8 @@
 """Dotfiles-content halves of the coding-agent-kit suites, on the real files.
 
-The launcher and helper suites live in coding-agent-kit and run there on the
-kit's own fixtures. These cases read what only dotfiles owns: the fzf-tab
-preview, the alias files and the settings.json commands that run the kit's
-Claude helpers. The cases that run the kit need an installed one:
+The launcher and helper suites live in coding-agent-kit. These cases cover
+the shared window policy, Lab shortcut, fzf-tab preview, alias files and
+settings.json commands for the kit's Claude helpers.
 DOTFILES_TEST_KIT_HOME names a home it is installed in, as its installer lays
 it out (launchers in .local/bin, zsh completions in
 .local/share/zsh/site-functions, helpers in .claude/coding-agent-kit); CI's
@@ -14,12 +13,10 @@ they read; they reach the kit only through its installed paths.
 """
 
 import fnmatch
-import io
 import json
 import os
 from pathlib import Path
 import re
-import runpy
 import select
 import shutil
 import signal
@@ -103,225 +100,43 @@ class CodexWindowPolicy(unittest.TestCase):
 
 
 @unittest.skipIf(os.name == "nt", "Lab Bash command")
-class CodexWindowBatch(unittest.TestCase):
+class CodexWindowShortcut(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="codex windows ")
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name).resolve()
         self.kit = self.home / ".local/bin/codex-as"
         self.kit.parent.mkdir(parents=True)
-        self.kit.write_text("""#!/bin/bash
-[[ :$PATH: == *:"$HOME/.local/bin":* && :$PATH: == *:/usr/bin:* ]] || exit 97
-printf '%s\\t%s\\n' "$CODING_AGENT_KIT_CONFIG" "$XDG_STATE_HOME" >> "$HOME/paths"
-if [[ $1 == --list ]]; then
-    touch "$HOME/queried"
-    printf '%s\\n' "$ENROLLED"
-    exit "$LIST_STATUS"
-fi
-[[ $1 == --start-window ]] || exit 98
-printf '%s\\n' "$*" >> "$HOME/log"
-if [[ -n "$HOLD" ]]; then
-    trap 'touch "$HOME/done-$2"; exit 0' TERM
-    touch "$HOME/ready-$2"
-    while :; do sleep 0.05; done
-fi
-[[ "$2" != "$FAIL" ]]
+        self.env = {"HOME": str(self.home), "PATH": "/wrong", "CODING_AGENT_KIT_CONFIG": "/wrong.toml",
+                    "XDG_CONFIG_HOME": "/other", "XDG_STATE_HOME": "/another"}
+
+    def run_check(self, *args):
+        return subprocess.run(["/bin/bash", WINDOW_CHECK, *args], env=self.env, cwd=self.home,
+                              stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=10)
+
+    def test_delegates_arguments_output_and_status_with_lab_paths(self):
+        self.kit.write_text(r"""#!/bin/bash
+[[ $PATH == "$HOME/.local/bin:/usr/bin:/bin" ]] || exit 91
+[[ $CODING_AGENT_KIT_CONFIG == "$HOME/.config/coding-agent-kit/config.toml" ]] || exit 92
+[[ $XDG_CONFIG_HOME == "$HOME/.config" && $XDG_STATE_HOME == "$HOME/.local/state" ]] || exit 93
+printf '%s\n' "$@"
+printf 'kit diagnostic\n' >&2
+exit 17
 """)
         self.kit.chmod(0o700)
-        self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin", "ENROLLED": "\n".join((*WINDOW_ACCOUNTS, "other")),
-                    "LIST_STATUS": "0", "HOLD": "", "FAIL": ""}
-
-    def run_check(self, *args, code=0, **extra):
-        result = subprocess.run(["/bin/bash", WINDOW_CHECK, *args], env=self.env | extra, cwd=self.home,
-                                stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=15)
-        self.assertEqual(result.returncode, code, result.stderr)
-        return result
-
-    def test_preview_is_the_default_and_only_now_can_send(self):
-        for args in ((), ("--dry-run",), ("--now",)):
+        for args in ((), ("--dry-run",), ("--now",), ("--plan",), ("--enable",), ("--disable",), ("--status",),
+                     ("--unknown", "two words", "")):
             with self.subTest(args=args):
-                log = self.home / "log"
-                log.unlink(missing_ok=True)
-                self.run_check(*args)
-                suffix = "" if args == ("--now",) else " --dry-run"
-                self.assertCountEqual(log.read_text().splitlines(),
-                                      [f"--start-window {name}{suffix}" for name in WINDOW_ACCOUNTS])
-
-    def test_reject_extra_or_invalid_flags_before_reading_accounts(self):
-        for args in (("--now", "other"), ("--now", "--dry-run"), ("--NOW",), ("",), ("--all",)):
-            self.run_check(*args, code=2, BASHOPTS="nocasematch")
-        self.assertFalse((self.home / "queried").exists())
-        self.assertFalse((self.home / "log").exists())
-
-    def test_list_and_checks_use_the_deployed_policy_and_guard_state(self):
-        self.run_check("--now", CODING_AGENT_KIT_CONFIG="/wrong.toml", XDG_CONFIG_HOME="/other",
-                       XDG_STATE_HOME="/another")
-        expected = f"{self.home}/.config/coding-agent-kit/config.toml\t{self.home}/.local/state"
-        self.assertEqual((self.home / "paths").read_text().splitlines(), [expected] * 6)
-
-    def test_list_failure_stops_the_batch(self):
-        self.run_check("--now", code=1, LIST_STATUS="1")
-        self.assertFalse((self.home / "log").exists())
-
-    def test_one_failed_check_does_not_hide_the_others(self):
-        self.run_check("--now", code=1, FAIL="ayting")
-        self.assertCountEqual((self.home / "log").read_text().splitlines(),
-                              [f"--start-window {name}" for name in WINDOW_ACCOUNTS])
-
-    def test_missing_accounts_are_reported_and_other_names_are_ignored(self):
-        result = self.run_check("--now", code=1, ENROLLED="ayting\nszdai\nother\nzihanz\nlc11130")
-        self.assertIn("lc1113", result.stderr)
-        self.assertIn("stanford", result.stderr)
-        self.assertCountEqual((self.home / "log").read_text().splitlines(),
-                              ["--start-window ayting", "--start-window szdai", "--start-window zihanz"])
+                result = self.run_check(*args)
+                self.assertEqual(result.returncode, 17, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), ["--windows", *args])
+                self.assertEqual(result.stderr, "kit diagnostic\n")
 
     def test_missing_launcher_is_reported_once(self):
-        self.kit.unlink()
-        out = self.run_check("--now", code=1)
-        self.assertEqual(len(out.stderr.splitlines()), 1)
-        self.assertIn("codex-as", out.stderr)
-
-    def test_the_batch_runs_concurrently_and_forwards_termination(self):
-        with subprocess.Popen(["/bin/bash", WINDOW_CHECK, "--now"], cwd=self.home,
-                              env=self.env | {"HOLD": "1"}, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True) as run:
-            try:
-                deadline = time.monotonic() + 10
-                while len(list(self.home.glob("ready-*"))) < 5 and run.poll() is None and time.monotonic() < deadline:
-                    time.sleep(0.03)
-                self.assertEqual(len(list(self.home.glob("ready-*"))), 5)
-                run.terminate()
-                self.assertEqual(run.wait(timeout=5), 143)
-                self.assertEqual(len(list(self.home.glob("done-*"))), 5)
-            finally:
-                try:
-                    os.killpg(run.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-
-
-@unittest.skipIf(os.name == "nt", "Lab window planner")
-class CodexWindowPlan(unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix="codex window plan ")
-        self.addCleanup(temp.cleanup)
-        home = Path(temp.name).resolve()
-        self.kit = home / "codex-as"
-        self.log = home / "calls"
-        self.kit.write_text(r"""#!/bin/bash
-[[ $OSTYPE != linux* || /dev/stdin -ef /dev/null ]] || exit 97
-printf '%s\n' "$*" >> "$HOME/calls"
-printf 'sensitive detail\n' >&2
-if [[ $# == 1 && $1 == --window-plan ]]; then
-    if [[ -e $HOME/started ]]; then
-        printf '%s\n' "$AFTER"
-    else
-        printf '%s\n' "$PLAN"
-    fi
-    [[ -z $BAD_EXIT ]]
-    exit
-fi
-[[ $# == 2 && $1 == --start-window ]] || exit 98
-: > "$HOME/started"
-: > "$HOME/ready-$2"
-if [[ -n $BARRIER ]]; then
-    for ((i=0; i<150; i++)); do
-        [[ -e $HOME/ready-ayting && -e $HOME/ready-szdai ]] && break
-        sleep 0.02
-    done
-    ((i < 150)) || exit 99
-fi
-[[ $2 != "$FAIL" ]]
-""")
-        self.kit.chmod(0o700)
-        self.env = self.enterContext(mock.patch.dict(os.environ, {"HOME": str(home), "PATH": "/usr/bin:/bin"},
-                                                     clear=True))
-        self.stderr = self.enterContext(mock.patch("sys.stderr", new_callable=io.StringIO))
-        self.reconcile = runpy.run_path(str(KIT_CONFIG.with_name("window_plan.py")))["reconcile"]
-
-    @staticmethod
-    def plan(**rows):
-        return json.dumps({"version": 1, "accounts": {name: {"state": state, "next_at": at}
-                                                      for name, (state, at) in rows.items()}})
-
-    def test_preview_includes_due_without_starting_or_refreshing(self):
-        self.env["PLAN"] = self.plan(ayting=("due", 10), stanford=("waiting", 40), szdai=("blocked", None),
-                                     lc1113=("idle", None), other=("due", 1))
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS), (10, False))
-        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
-        self.assertEqual(self.stderr.getvalue(), "")
-
-    def test_only_due_names_start_in_parallel_and_refresh_skips_a_still_due_name(self):
-        self.env.update(PLAN=self.plan(ayting=("due", 1), szdai=("due", 2), lc1113=("waiting", 3),
-                                       stanford=("blocked", 4), other=("due", 1)),
-                        AFTER=self.plan(ayting=("due", 1), szdai=("waiting", 99), lc1113=("due", 3)),
-                        BARRIER="1")
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (3, False))
-        calls = self.log.read_text().splitlines()
-        self.assertEqual([calls[0], calls[-1]], ["--window-plan"] * 2)
-        self.assertCountEqual(calls[1:-1], ["--start-window ayting", "--start-window szdai"])
-
-    def test_disabled_and_unselected_names_are_ignored_and_named_errors_do_not_hide_alarms(self):
-        self.env["PLAN"] = self.plan(ayting=("error", None), stanford=("unavailable", None),
-                                     szdai=("blocked", 30), lc1113=("waiting", 50), other=("due", 1))
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (30, True))
-        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
-        for name in ("ayting", "stanford"):
-            self.assertIn(name, self.stderr.getvalue())
-        self.assertNotIn("sensitive", self.stderr.getvalue())
-
-    def test_one_start_failure_still_refreshes_and_keeps_other_accounts(self):
-        self.env.update(PLAN=self.plan(ayting=("due", 1), szdai=("due", 2)),
-                        AFTER=self.plan(ayting=("due", 1), szdai=("waiting", 80)), FAIL="ayting")
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (80, True))
-        self.assertCountEqual(self.log.read_text().splitlines(),
-                              ["--window-plan", "--start-window ayting", "--start-window szdai", "--window-plan"])
-        self.assertIn("ayting", self.stderr.getvalue())
-
-    def test_account_failures_before_or_after_starts_are_reported_without_rearming(self):
-        self.env.update(PLAN=self.plan(ayting=("due", 1), zihanz=("unavailable", None)),
-                        AFTER=self.plan(ayting=("due", 1), stanford=("error", None)))
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, True))
-        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan", "--start-window ayting", "--window-plan"])
-        self.assertIn("zihanz", self.stderr.getvalue())
-        self.assertIn("stanford", self.stderr.getvalue())
-
-    def test_empty_refresh_clears_previous_deadlines(self):
-        self.env.update(PLAN=self.plan(ayting=("due", 1), szdai=("waiting", 2)), AFTER=self.plan())
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (None, False))
-
-    def test_failed_refresh_preserves_other_deadlines_without_rearming_the_attempt(self):
-        self.env.update(PLAN=self.plan(ayting=("due", 5), stanford=("waiting", 60)), AFTER="sensitive")
-        self.assertEqual(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True), (60, True))
-        self.assertNotIn("sensitive", self.stderr.getvalue())
-
-    def test_invalid_plans_never_start_even_a_valid_sibling(self):
-        valid = self.plan(ayting=("due", 1))
-        cases = ["sensitive", "[]", valid.replace("1,", "true,"), valid.replace("1,", "2,"),
-                 valid.replace("1,", "1.0,"), valid.replace("1,", '1, "version": 1,'),
-                 valid.replace("1,", '1, "extra": 1,'), '{"version": 1, "accounts": []}',
-                 valid.replace('"state"', '"extra"'), valid.replace('"due"', '"due", "extra": 1')]
-        for row in (("due", None), ("waiting", 0), ("waiting", -1), ("blocked", True), ("due", 1.5),
-                    ("idle", 5), ("error", 1), ("unavailable", 1), ("unknown", None), ([], None)):
-            cases.append(self.plan(ayting=("due", 1), lc1113=row))
-        for data in cases:
-            with self.subTest(data=data):
-                self.env["PLAN"] = data
-                self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True))
-        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"] * len(cases))
-        self.assertNotIn("sensitive", self.stderr.getvalue())
-
-    def test_failed_planner_never_uses_stdout_and_reports_missing_cli_or_timeout(self):
-        self.env.update(PLAN=self.plan(ayting=("due", 1)), BAD_EXIT="1")
-        self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS, run_due=True))
-        self.assertEqual(self.log.read_text().splitlines(), ["--window-plan"])
-        self.kit.unlink()
-        self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS))
-        with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("sensitive", 1)) as run:
-            self.assertIsNone(self.reconcile(self.kit, WINDOW_ACCOUNTS))
-            self.assertGreater(run.call_args.kwargs["timeout"], 0)
-        self.assertEqual(self.stderr.getvalue().count("codex-as"), 3)
-        self.assertNotIn("sensitive", self.stderr.getvalue())
+        result = self.run_check("--plan")
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertEqual(len(result.stderr.splitlines()), 1)
+        self.assertIn("codex-as", result.stderr)
 
 
 class IntegrationIsolation(unittest.TestCase):
@@ -339,7 +154,7 @@ class IntegrationIsolation(unittest.TestCase):
 @needs_kit
 @unittest.skipIf(os.name == "nt", "coding-agent-kit is Unix only")
 class ManagedKit(IsolatedHome):
-    def test_offline_plan_contract_of_the_managed_launcher(self):
+    def preview_policy(self, *command):
         config = self.home / ".config/coding-agent-kit/config.toml"
         config.parent.mkdir(parents=True, mode=0o700)
         shutil.copyfile(KIT_CONFIG, config)
@@ -347,27 +162,23 @@ class ManagedKit(IsolatedHome):
             path = self.secret / f"codex-{name}.json"
             path.write_text("not a login")
             path.chmod(0o600)
-        result = subprocess.run([self.command_bin / "codex-as", "--window-plan"], cwd=self.cwd,
-                                env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+        env = {"HOME": str(self.home), "PATH": self.env["PATH"]}
+        result = subprocess.run(command, cwd=self.cwd, env=env, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=10)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
-        self.assertEqual(json.loads(result.stdout), {"version": 1, "accounts": {
-            name: {"state": "idle", "next_at": None} for name in WINDOW_ACCOUNTS}})
         self.assertFalse((self.home / ".local/state").exists())
         self.assertFalse((self.home / ".codex").exists())
+        self.assertFalse((self.home / ".config/systemd").exists())
+        return result.stdout
 
-    def test_selected_accounts_preview_offline_in_the_installed_kit(self):
-        config = self.home / ".config/coding-agent-kit/config.toml"
-        config.parent.mkdir(parents=True, mode=0o700)
-        shutil.copyfile(KIT_CONFIG, config)
-        for name in (*WINDOW_ACCOUNTS, "unselected"):
-            result = subprocess.run([self.command_bin / "codex-as", "--start-window", name, "--dry-run"],
-                                    cwd=self.cwd, env=self.env, stdin=subprocess.DEVNULL, capture_output=True,
-                                    text=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stderr, "")
-            self.assertIn("disabled" if name == "unselected" else "no guarded reset for weekly", result.stdout)
-        self.assertFalse((self.home / ".local/state").exists())
-        self.assertFalse((self.home / ".codex").exists())
+    def test_offline_plan_contract_of_the_managed_launcher(self):
+        output = self.preview_policy(self.command_bin / "codex-as", "--window-plan")
+        self.assertEqual(json.loads(output), {"version": 1, "accounts": {
+            name: {"state": "idle", "next_at": None} for name in WINDOW_ACCOUNTS}})
+
+    @unittest.skipUnless(sys.platform == "linux", "Lab system PATH")
+    def test_lab_shortcut_previews_the_deployed_policy_offline(self):
+        self.assertTrue(self.preview_policy("/bin/bash", WINDOW_CHECK, "--plan").strip())
 
     def test_launchers_report_the_same_main_commit(self):
         versions = []

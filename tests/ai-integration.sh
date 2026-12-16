@@ -29,5 +29,4 @@ command -v node >/dev/null 2>&1 || {
 }
 
 python3 -I -B -m unittest discover -s "$TEST_DIR" -p 'test_ai_integration.py' -v
-python3 -I -B -m unittest discover -s "$TEST_DIR" -p 'test_codex_schedule.py' -v
 echo "ai-integration=PASS"

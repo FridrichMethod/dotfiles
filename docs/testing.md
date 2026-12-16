@@ -467,19 +467,15 @@ tmux (3.4 on `ubuntu-24.04`) and sets that variable, so the class runs there
 and cannot skip unseen inside the pre-commit pass; the macOS job installs
 none.
 
-The launcher, configuration and Claude helper suites live in
-coding-agent-kit, whose CI runs them on its own fixtures.
-`tests/ai-integration.sh` checks the five weekly opt-ins and 10% reserves.
-On Unix it exercises Lab's batch command with a fake launcher, including
-account selection, parallel execution, failure and cancellation. With an
-installed kit it also previews the shared policy in a temporary home.
-`tests/test_codex_schedule.py` uses a fake user manager and clock to check
-single-date timers, startup, changes during a run, passed deadlines,
-disablement and unsafe state. When available, `systemd-analyze verify`
-checks generated units offline under a temporary home. Tests never enable
-host timers or submit prompts to a provider.
-The same suite runs `tests/test_ai_integration.py`, the
-dotfiles-content cases: the fzf-tab account preview, the alias files and the
+The kit tests its launchers, window scheduler and Claude helpers.
+`tests/ai-integration.sh` runs `tests/test_ai_integration.py` to verify
+the five weekly opt-ins and 10% reserves. On Unix a fake launcher checks
+that Lab's shortcut pins the deployed paths and forwards arguments,
+output and exit status. With an installed kit the suite previews the
+shared policy in a temporary home and, on Linux, runs the shortcut's
+`--plan` offline. No test enables a host schedule or sends a model request.
+
+The same suite checks the fzf-tab account preview, the alias files and the
 real `settings.json`, whose configured status line and hook commands must load their required
 helpers from `~/.claude/coding-agent-kit/`, each at its configured event. Extra
 upstream helper files or private environment variables are outside this

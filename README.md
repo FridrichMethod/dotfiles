@@ -406,15 +406,13 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   until it is [reconciled](docs/ai-config.md#reconciling-an-owned-key).
 - &#x1F6E0;&#xFE0F; **coding-agent-kit.** The kit supplies account launchers, completions and
   Claude helpers on Linux, macOS and WSL. Dotfiles sets usage reserves and
-  the [weekly Codex windows](docs/payloads.md#weekly-codex-checks-on-lab).
-  On Lab, `check-codex-windows` previews the five accounts offline.
-  `check-codex-windows --plan` shows the next useful check. The optional
-  [event-driven schedule](docs/payloads.md#event-driven-checks) uses one
-  systemd user timer. Enabling it or using `--now` can spend quota.
-  Native Windows
-  does not install/check the kit: the helper commands run no helper there and
-  exit 0; missing Unix helpers fail visibly. Launcher/account operation
-  belongs to the kit's own documentation.
+  selects [weekly Codex windows](docs/payloads.md#weekly-codex-checks-on-lab).
+  On Lab, `check-codex-windows` forwards to `codex-as --windows` for an
+  offline preview. The kit owns the [optional schedule](docs/payloads.md#event-driven-checks).
+  Use `--plan` for the next target and `--status` for the schedule's actual
+  state. Both `--enable` and `--now` can spend quota.
+  Native Windows skips kit installation and checks. Its helper commands
+  exit 0 without running helpers. Missing Unix helpers fail visibly.
 
 > [!CAUTION]
 > Authenticate separately on every host. Never commit tokens, histories,

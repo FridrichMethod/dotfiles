@@ -89,8 +89,6 @@ wsl.conf
 .config/zsh
 {{ end }}
 {{ if ne .host "lab-ubuntu" }}
-.config/coding-agent-kit/window_plan.py
-.config/coding-agent-kit/window_schedule.py
 .config/fcitx5
 .local/bin/check-codex-windows
 .xprofile

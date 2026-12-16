@@ -1,65 +1,12 @@
 #!/bin/bash
-# Lab only. The kit owns eligibility, reserve checks and the attempt record.
-shopt -u nocasematch
-names=(ayting lc1113 stanford szdai zihanz)
-usage() {
-    printf '%s\n' 'Usage: check-codex-windows [--dry-run|--now|--plan|--enable|--disable]' >&2
-    exit 2
-}
-[ "$#" -le 1 ] || usage
-mode=${1---dry-run}
-case $mode in
-    --dry-run) set -- --dry-run ;;
-    --now) set -- ;;
-    --plan | --enable | --disable) ;;
-    --event) [ -n "${INVOCATION_ID:-}" ] || usage ;;
-    *) usage ;;
-esac
-
-# A non-interactive caller may have no profile on its way to the native CLI.
+# Bind Lab's shortcut to the installed kit and the policy deployed by chezmoi.
 kit=$HOME/.local/bin/codex-as
-if [[ $HOME != /* || ($mode != --disable && $mode != --event && (! -f $kit || ! -x $kit)) ]]; then
+if [[ $HOME != /* || ! -f $kit || ! -x $kit ]]; then
     printf '%s\n' 'check-codex-windows: missing ~/.local/bin/codex-as' >&2
     exit 1
 fi
 export PATH="$HOME/.local/bin:/usr/bin:/bin"
-# Use Lab's deployed policy and the same attempt records on every invocation.
-export CODING_AGENT_KIT_CONFIG="$HOME/.config/coding-agent-kit/config.toml"
+export XDG_CONFIG_HOME="$HOME/.config"
 export XDG_STATE_HOME="$HOME/.local/state"
-case $mode in
-    --plan | --enable | --disable | --event)
-        export XDG_CONFIG_HOME="$HOME/.config"
-        exec /usr/bin/python3 -I -B -S "$HOME/.config/coding-agent-kit/window_schedule.py" "$mode" "${names[@]}"
-        ;;
-esac
-accounts=$("$kit" --list </dev/null) || exit 1
-
-# A check can wait for a near reset. Let the other accounts check independently.
-pids=()
-stop_checks() {
-    trap '' HUP INT TERM
-    for pid in "${pids[@]}"; do
-        kill -TERM "$pid" 2>/dev/null || :
-    done
-    wait
-    exit "$1"
-}
-trap 'stop_checks 129' HUP
-trap 'stop_checks 130' INT
-trap 'stop_checks 143' TERM
-
-status=0
-for account in "${names[@]}"; do
-    if [[ $'\n'$accounts$'\n' != *$'\n'"$account"$'\n'* ]]; then
-        printf 'check-codex-windows: %s is not enrolled\n' "$account" >&2
-        status=1
-        continue
-    fi
-    "$kit" --start-window "$account" "$@" </dev/null &
-    pids+=("$!")
-done
-for index in "${!pids[@]}"; do
-    wait "${pids[index]}" || status=1
-    unset 'pids[index]'
-done
-exit "$status"
+export CODING_AGENT_KIT_CONFIG="$XDG_CONFIG_HOME/coding-agent-kit/config.toml"
+exec "$kit" --windows "$@"
