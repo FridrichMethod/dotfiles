@@ -187,7 +187,7 @@ function Get-DoctorPayloadResult {
     # sync-payloads where the chezmoi config resolves, else this checkout's
     # quoted public command (sync-payloads refuses a home without a valid config,
     # and so does every hook under maintenance). An item without a
-    # windows-install row (the kit, which installs nothing on native Windows)
+    # windows-install row (kit and shk install nothing on native Windows)
     # is not checked, as the hook does not run it.
     $step = Get-BootstrapDocRef -Step H7-payloads -ProfileName windows
     $config = Join-Path $RepoRoot 'config/payloads.tsv'

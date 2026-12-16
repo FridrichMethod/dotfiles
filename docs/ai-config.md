@@ -279,11 +279,11 @@ permission to loosen live .claude settings. A person applies those changes.
 
 ### Cluster access
 
-Agents reach the Sherlock and Marlowe login nodes through the project's
-sherlock-kit: `shk` for jobs, status and transfers, and `shk exec` for one
-command over the user's existing control master. The global guides, not the
-permission arrays, carry that rule. Allow names the forms the sherlock-kit
-skill recommends: `Bash(shk *)`, `Bash(.venv/bin/shk *)` (also written
+Agents reach Sherlock and Marlowe through the [shared shk installation](payloads.md#sherlock-kit).
+Use `shk` for jobs, status and transfers, and `shk exec` for one command over
+the user's existing control master. The global guides retain explicit
+project environments and require the appropriate project configuration.
+The permission arrays allow `Bash(shk *)`, `Bash(.venv/bin/shk *)` (also written
 `./.venv/bin/shk`) and `Bash(python -m sherlock_kit *)`; `uv run shk` and
 other paths match none. Like every shell allow rule, the shk rules are
 suspended in auto mode, so the classifier still reviews each shk call, billed

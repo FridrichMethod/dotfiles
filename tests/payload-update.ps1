@@ -52,8 +52,7 @@ try {
     $base = 'file://' + $(if ($slashed.StartsWith('/')) { '' } else { '/' }) + $slashed + '/'
     $config = [IO.File]::ReadAllText((Join-Path $repoRoot 'config/payloads.tsv'))
     Assert-True ($config.Contains('https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.ps1')) 'config/payloads.tsv no longer downloads PyMOLScripts from raw.githubusercontent.com/FridrichMethod'
-    # coding-agent-kit installs nothing on native Windows.
-    Assert-True (-not ($config -match "(?m)^kit`twindows-")) 'config/payloads.tsv has a windows row for the kit, which does not install on native Windows'
+    Assert-True (-not ($config -match "(?m)^(kit|shk)`twindows-")) 'A Unix-only payload has a Windows installer or probe.'
     $config = $config.Replace('https://raw.githubusercontent.com/FridrichMethod/', $base).Replace('Join-Path $HOME ', 'Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME ')
     Assert-True (-not ($config -match 'https?://')) 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod'
     # A row only this fixture has, so the generic field keeps its coverage
@@ -178,10 +177,11 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
         Assert-True (-not @(Get-ChildItem -LiteralPath (Join-Path $case.Root 'tmp') -Filter 'dotfiles-payload-*').Count) 'a download was left behind'
         Assert-NoState $case 'a -Now run'
     }
-    Test-Case 'the kit is not available on native Windows: a run that names it says so and runs nothing for it' {
+    Test-Case 'the Unix tools are not available on native Windows' {
         $case = New-Case
-        $run = Invoke-Hook $case @('-Now', 'kit')
+        $run = Invoke-Hook $case @('-Now', 'kit', 'shk')
         Assert-True ($run.Code -eq 0 -and $run.Text.Contains('[dotfiles] [info] kit: not available on native Windows')) "exit $($run.Code): $($run.Text)"
+        Assert-True ($run.Text.Contains('[dotfiles] [info] shk: not available on native Windows')) $run.Text
         Assert-True ((Get-Events $case) -ceq '') "events: $(Get-Events $case)"
         $run = Invoke-Hook $case @('-Now', 'kit', 'pymol')
         Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq 'pymol-install []') "events: $(Get-Events $case); output: $($run.Text)"

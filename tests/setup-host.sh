@@ -837,7 +837,7 @@ expect_text check-fresh out 'H1-locale done'
 expect_line check-fresh 'HUMAN-BEGIN H1-fcitx5 gui'
 expect_line check-fresh 'HUMAN-BEGIN H7-chsh chsh'
 expect_line check-fresh 'HUMAN-BEGIN H7-payloads judgment'
-expect_text check-fresh out '# coding-agent-kit, PyMOLScripts and awesome-skills install and update only when a person runs them, through their own installers (config/payloads.tsv); no login installs or refreshes them'
+expect_text check-fresh out '# coding-agent-kit, PyMOLScripts, awesome-skills and sherlock-kit install and update only on request through their own installers (config/payloads.tsv)'
 expect_text check-fresh out 'the latest commit on main'
 # A home without a chezmoi config: sync-payloads refuses there, so only the
 # line is named.
@@ -862,7 +862,7 @@ cmp -s "$TEST_TMP/before" "$TEST_TMP/after" || {
 : >"$CURL_ARGS_LOG"
 printf 'exit 0\n' >"$TEST_TMP/payload-installer.sh"
 printf 'printf "kit-install %%s\\n" "$*" >>"$EVENT_LOG"\n' >"$TEST_TMP/payload-kit-installer.sh"
-for repo in coding-agent-kit PyMOLScripts awesome-skills; do
+for repo in coding-agent-kit PyMOLScripts awesome-skills sherlock-kit; do
     installer=$TEST_TMP/payload-installer.sh
     [ "$repo" != coding-agent-kit ] || installer=$TEST_TMP/payload-kit-installer.sh
     printf 'https://raw.githubusercontent.com/FridrichMethod/%s/main/install.sh\t%s\n' "$repo" "$installer"
@@ -871,7 +871,7 @@ env -i HOME="$TEST_TMP/payload-home" PATH="$FAKE_BIN:/usr/bin:/bin" EVENT_LOG="$
     CURL_ARGS_LOG="$CURL_ARGS_LOG" URL_MAP="$TEST_TMP/payload-url-map.tsv" \
     REAL_GIT="$REAL_GIT" GIT_CONFIG_GLOBAL="$GITCONFIG" GIT_CONFIG_NOSYSTEM=1 \
     sh -c "$PAYLOAD_LINE" >/dev/null 2>&1 || fail 'H7-payloads command failed'
-for repo in coding-agent-kit PyMOLScripts awesome-skills; do
+for repo in coding-agent-kit PyMOLScripts awesome-skills sherlock-kit; do
     expect_event "curl:https://raw.githubusercontent.com/FridrichMethod/$repo/main/install.sh"
 done
 expect_event 'kit-install --managed --channel main'
@@ -904,7 +904,7 @@ expect_line payloads-config-invalid "# maintenance is active, or this checkout c
 ! grep -Eq '^[^#].*dotfiles payloads sync$' "$TEST_TMP/payloads-config-invalid.out" ||
     fail 'payloads-config-invalid: the H7-payloads block names a hook'
 expect_no_text payloads-config-invalid out '# rerun the line below'
-expect_text payloads-config-invalid out "H7-payloads human not installed: kit, pymol, skills: run $FIXTURE/dotfiles payloads sync ITEM;"
+expect_text payloads-config-invalid out "H7-payloads human not installed: kit, pymol, skills, shk: run $FIXTURE/dotfiles payloads sync ITEM;"
 # Under maintenance every hook refuses, so a config that resolves leaves the
 # same notes.
 write_case_config "$FIXTURE"

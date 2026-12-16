@@ -236,11 +236,22 @@ for name in .zshrc .profile .gitconfig; do
 done
 # The payload repos as their installers leave them (config/payloads.tsv
 # probes): the kit's managed root and Claude helpers, PyMOL's rc files and
-# the skills data directory.
+# the skills data directory, and the shk executable and personal skills.
 mkdir -p "$TEST_HOME/.local/share/coding-agent-kit/current" "$TEST_HOME/.claude/coding-agent-kit" \
     "$TEST_HOME/.local/share/awesome-skills"
 printf '#!/bin/sh\n' >"$TEST_HOME/.local/share/coding-agent-kit/current/install.sh"
 printf '{}\n' >"$TEST_HOME/.local/share/awesome-skills/claude.json"
+write_fake "$TEST_HOME/.local/bin/shk" <<'SH'
+#!/bin/sh
+echo unexpected-shk-call >>"$EVENT_LOG"
+exit 97
+SH
+for client in .codex .claude; do
+    for skill in sherlock-kit sherlock-kit-marlowe; do
+        mkdir -p "$TEST_HOME/$client/skills/$skill"
+        printf 'fixture\n' >"$TEST_HOME/$client/skills/$skill/SKILL.md"
+    done
+done
 for helper in statusline notify check-git-hooks; do
     printf '// fixture\n' >"$TEST_HOME/.claude/coding-agent-kit/$helper.cjs"
 done
@@ -439,7 +450,7 @@ assert_row desk-tool warn 'not found; no terminal' 'docs/bootstrap.md S6-kitty'
 assert_row nerd-font warn
 assert_row host-tool warn
 assert_row psfzf skip '' -
-assert_row payloads ok 'installed: kit, pymol, skills' -
+assert_row payloads ok 'installed: kit, pymol, skills, shk' -
 for id in login-tool lmod mac-clt mac-alt win-only gh-auth claude-auth codex-auth zsh-smoke; do
     assert_no_row "$id"
 done
@@ -814,6 +825,13 @@ assert_row locale ok
 mv "$TEST_HOME/.claude/coding-agent-kit/notify.cjs" "$TEST_TMP/notify.hidden"
 rm "$TEST_HOME/.pymolrc.py"
 SYNC_ADVICE="run $FIXTURE/dotfiles payloads sync ITEM"
+mv "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" "$TEST_TMP/marlowe.hidden"
+run_doctor payloads-missing-skill DOTFILES_PAYLOAD_ITEMS=shk -- --host sherlock --tsv
+assert_row payloads warn "not installed: shk: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+mv "$TEST_TMP/marlowe.hidden" "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md"
+run_doctor payloads-both-skills DOTFILES_PAYLOAD_ITEMS=shk -- --host marlowe --tsv
+assert_row payloads ok 'installed: shk' -
+! grep -q unexpected-shk-call "$EVENT_LOG" || case_fail 'doctor executed shk'
 run_doctor payloads-short -- --host lab-ubuntu --tsv
 assert_rc 0
 assert_row payloads warn "not installed: ~/.claude/coding-agent-kit/notify.cjs, pymol: $SYNC_ADVICE; until the kit and its helpers are installed, Claude's status line is blank and its hooks fail without blocking" \

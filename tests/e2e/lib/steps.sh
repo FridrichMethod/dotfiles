@@ -90,7 +90,7 @@ e2e_step_doctor_smoke() { e2e_doctor_from_login doctor-smoke ' --smoke'; }
 # e2e_step_payloads: the public `dotfiles payloads sync` command, from the deployed login
 # environment, as a person runs it: every payload repo
 # of config/payloads.tsv installs from the network through its own
-# installer, under the block limit, since three installs run in a row. It
+# installer, under the block limit for sequential installs. It
 # passes when that exits 0 and the doctor's payloads row is then ok and names
 # what it found installed. A setup phase, so an installer that edits an rc
 # file, links into the clone or runs sudo fails the audits.

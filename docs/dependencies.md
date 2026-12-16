@@ -141,10 +141,10 @@ of missing them; manifest parity tests require every ID to remain documented.
 | `claude` | mac, wsl-ubuntu, lab-ubuntu, win | Claude Code is unavailable |
 | `codex` | mac, wsl-ubuntu, lab-ubuntu, win | Codex is unavailable |
 
-Projects manage their own [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit)
-installations. The dotfiles CLI, login hooks and payload sync run without
-`shk`. Agents use a separate workstation environment for
-[cluster access](hosts.md#cluster-access).
+On Unix, `dotfiles sync shk` installs [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit)
+once per user for [cluster access](hosts.md#cluster-access). Its installer uses
+Git and Python 3.11 or newer. A fresh home can run dotfiles and install the
+payloads without an existing `shk`.
 
 ### Desktop tier
 

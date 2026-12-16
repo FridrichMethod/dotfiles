@@ -401,7 +401,7 @@ function Invoke-E2EStepPayloads {
     # The Windows run line of docs/bootstrap.md H7-payloads,
     # installed dotfiles.ps1 payloads sync, with the PATH a new terminal reads:
     # every payload repo of config/payloads.tsv with a windows-install row
-    # (PyMOLScripts and awesome-skills; coding-agent-kit installs nothing on
+    # (PyMOLScripts and awesome-skills; kit and shk install nothing on
     # native Windows) installs from the network through its own install.ps1,
     # under the block limit, since the installs run in a row. It passes when
     # the installer and dotfiles.ps1 doctor --host win --tsv both exit 0, and the

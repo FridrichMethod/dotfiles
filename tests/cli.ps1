@@ -385,7 +385,7 @@ exit $status
         $startup = Assert-HelpHomeUnchanged $snapshotPath 'Startup-only control'
         Write-Output "help-startup-home=$(@($startup.Before | ForEach-Object Path) -join ', ')"
         foreach ($arguments in @(@(), @('--help'), @('-h'), @('help'), @('payloads'), @('dev'),
-                @('help', 'doctor'), @('help', 'setup'), @('help', 'payloads', 'sync'),
+                @('help', 'doctor'), @('help', 'setup'), @('help', 'payloads', 'sync'), @('help', 'sync'), @('sync', '--help'),
                 @('help', 'dev', 'test'), @('help', 'dev', 'check'), @('doctor', '--help'),
                 @('setup', '-h'), @('payloads', 'sync', '--help'), @('dev', 'test', '-h'), @('dev', 'check', '--help'))) {
             $result = Invoke-CliChild $code @{
@@ -442,7 +442,7 @@ exit $LASTEXITCODE
             @('setup', '--keep-going'), @('setup', '--list'), @('doctor', '--host'),
             @('doctor', '--tier='), @('doctor', '--tier', ''), @('doctor', '--host', '--quiet'),
             @('doctor', '--quiet=true'), @('setup', '--check=false'), @('setup', '--confirm=true'),
-            @('payloads', 'sync', '--now'), @('payloads', 'sync', '--unknown'),
+            @('payloads', 'sync', '--now'), @('payloads', 'sync', '--unknown'), @('sync', '--now'),
             @('dev', 'test', '--unknown'), @('dev', 'check', '--ci'), @('dev', 'check', 'extra'),
             @('doctor', "--unknown`noption")
         )
@@ -473,6 +473,11 @@ exit $LASTEXITCODE
         Assert-True ($calls.Count -eq 1 -and $calls[0].Kind -ceq 'payloads-sync.ps1') 'Payload backend was not called once.'
         Assert-True ($calls[0].Bound.Now -and $calls[0].Extra.Count -eq 0) 'Payload Now mapping failed.'
         Assert-True (($calls[0].Bound.Item -join '|') -ceq 'future item|skills') 'Dispatcher filtered or split item names.'
+    }
+    Test-Case 'sync sends the same item to the payload backend' {
+        [void](Invoke-CliChild -FileArguments @('sync', 'shk'))
+        $calls = @(Get-Events)
+        Assert-True ($calls.Count -eq 1 -and $calls[0].Bound.Now -and ($calls[0].Bound.Item -join '|') -ceq 'shk') 'Short sync did not forward the payload item.'
     }
     Test-Case 'payload defaults are selected by the backend without an explicit item list' {
         [void](Invoke-CliChild -FileArguments @('payloads', 'sync'))

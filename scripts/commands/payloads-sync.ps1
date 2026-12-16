@@ -9,10 +9,10 @@
     installs each absent item of config/payloads.tsv and updates each
     installed one through the repo's own install.ps1, in the foreground, and
     exits 1 when one failed. Only the items with a windows-install row
-    install here: coding-agent-kit has none, since it installs nothing on
-    native Windows, so a run that names it says so (exit 0). The profile's
-    sync-payloads and sync-skills functions call it; no login or schedule
-    does, and it keeps no state of its own. Run it unelevated: an elevated
+    install here. A run that names kit or shk reports the skip on native
+    Windows (exit 0). The profile's sync-payloads and sync-skills functions
+    call it. No login or schedule does, and it keeps no state of its own.
+    Run it unelevated: an elevated
     run's git clones would belong to Administrators.
 
     Any call without -Now prints one usage line on stderr and exits 2.
@@ -207,12 +207,11 @@ $PayloadFailed = & { try {
     else { @($available) }
     foreach ($name in $names) {
         if (-not $known.ContainsKey($name)) {
-            Write-DotfilesLog error "payload-update: unknown item '$name'; config/payloads.tsv names kit, pymol and skills."
+            Write-DotfilesLog error "payload-update: unknown item '$name'; see config/payloads.tsv."
             return $true
         }
     }
-    # A known item without a windows-install row (the kit, which installs
-    # nothing on native Windows) is no failure: the run says so.
+    # A known item without a windows-install row (kit or shk) is no failure.
     foreach ($name in $names) {
         if ($name -notin $available) {
             Write-DotfilesLog info "$($name): not available on native Windows (config/payloads.tsv has no windows-install row for it); nothing to do"

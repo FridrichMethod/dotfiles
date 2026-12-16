@@ -293,6 +293,8 @@ def sherlock_problems(guides):
         section = content.split(SHERLOCK_HEADING, 1)[1].split(b"\n## ", 1)[0]
         if not section.strip():
             problems.append(f"{name}: empty Stanford Sherlock section")
+        if b"dotfiles sync shk" not in section or b"~/.local/bin/shk" not in section:
+            problems.append(f"{name}: document the user installation and the cluster executable")
         if re.search(rb"\bv?\d+\.\d+(?:\.\d+)?\b", section):
             problems.append(f"{name}: global Sherlock policy must not pin a release")
         sections.append(section)
@@ -500,6 +502,10 @@ class PolicyMutationTests(unittest.TestCase):
         mutations = {
             # Both copies, so only the version check can reject it.
             "release pinned": (claude.replace(SHERLOCK_HEADING, pinned), codex.replace(SHERLOCK_HEADING, pinned)),
+            "no shared Kit": tuple(guide.replace(b"dotfiles sync shk", b"pip install sherlock-kit")
+                                   for guide in (claude, codex)),
+            "no cluster path": tuple(guide.replace(b"~/.local/bin/shk", b".venv/bin/shk")
+                                     for guide in (claude, codex)),
             "sections differ": (claude, codex.replace(SHERLOCK_HEADING, SHERLOCK_HEADING + b"- Codex only.\n")),
             "heading repeated": (claude, codex + b"\n" + SHERLOCK_HEADING + b"- again\n"),
             "section empty": (claude.replace(SHERLOCK_HEADING, SHERLOCK_HEADING + b"\n## Next\n"), codex),

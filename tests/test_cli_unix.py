@@ -236,7 +236,7 @@ class UnixCLI(unittest.TestCase):
 
     def test_help_without_home_config_or_python(self):
         cases = [(), ("--help",), ("-h",), ("help",), ("payloads",), ("dev",)]
-        for command in (("doctor",), ("setup",), ("payloads",), ("payloads", "sync"),
+        for command in (("doctor",), ("setup",), ("payloads",), ("payloads", "sync"), ("sync",),
                         ("dev",), ("dev", "test"), ("dev", "check")):
             cases.extend([("help", *command), (*command, "--help"), (*command, "-h")])
         for args in cases:
@@ -252,7 +252,7 @@ class UnixCLI(unittest.TestCase):
         cases = [("Doctor",), ("update",), ("--bogus",), ("--help", "doctor"),
                  ("help", "doctor", "extra"), ("help", "payloads", "nope"),
                  ("help", "dev", "nope"), ("payloads", "nope"), ("dev", "nope"),
-                 ("payloads", "sync", "--now"), ("payloads", "sync", "-x"),
+                 ("payloads", "sync", "--now"), ("payloads", "sync", "-x"), ("sync", "--now"),
                  ("doctor", "literal:--help"), ("setup", "literal:-h"),
                  ("dev", "check", "--ci"), ("dev", "test", "--host", "mac")]
         for command in ("doctor", "setup"):
@@ -292,6 +292,10 @@ class UnixCLI(unittest.TestCase):
             self.assertEqual(self.argv(), [flag])
 
     def test_payload_sync_adds_now_once(self):
+        for items in ([], ["shk"]):
+            result = self.run_cli("sync", *items)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+            self.assertEqual(self.argv(), ["--now", *items])
         for arguments in ([], ["skills"], ["unknown item", "literal;$(touch nope)", "*"],
                           ["literal:--help", "literal:-h"]):
             with self.subTest(arguments=arguments):

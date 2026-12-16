@@ -524,7 +524,9 @@ the hooks read. Nothing installs unless a person runs it: a call without
 `--now` first (none, a bare item or an unknown argument, under maintenance
 too) prints one usage line on stderr and exits 2; none writes state, and a
 login through `home/dot_profile` runs no installer. `--now` installs the
-default items in config order with stdin closed. A second run picks up a
+default items in config order with stdin closed. The `dotfiles sync shk`
+case checks selection and recreation of missing CLI and personal skill links
+using a fake installer. A second run picks up a
 changed kit bootstrap from `main` and passes `--managed --channel main`
 even if the installed kit only supports numeric channels. A missing
 bootstrap fails the update without running the installed copy. Each run
@@ -557,7 +559,7 @@ process, and both stay below the stalled and the trickled body.
 items that have a `windows-install` row (PyMOLScripts and awesome-skills): a
 call without `-Now` (none, a bare item or an unknown argument) prints one
 usage line and exits 2, under maintenance too; a run naming
-the kit says it is not available there and runs nothing for it; the retry
+`kit` or `shk` reports its absence and runs nothing for it. The retry
 line still parses as one command when the checkout's path holds a
 typographic apostrophe; no run records anything; a download's directory is private (mode 0700; on Windows an
 access list that grants only this account and inherits nothing) and one that
@@ -887,9 +889,9 @@ step in `summary.tsv`:
    login environment, `"$HOME/.local/bin/dotfiles" payloads sync`
    (`& "$HOME/.local/bin/dotfiles.ps1" payloads sync` on `win`), on every host, whether or
    not its profile prints the H7-payloads block, which stays a skipped
-   reminder where it does: coding-agent-kit (not on `win`, where it installs
-   nothing), PyMOLScripts and awesome-skills install from GitHub through each
-   repo's own installer from `main` as `config/payloads.tsv` declares,
+   reminder where it does. Unix includes coding-agent-kit and sherlock-kit.
+   All hosts install PyMOLScripts and awesome-skills. Each uses its GitHub
+   repository's installer from `main` as `config/payloads.tsv` declares,
    within the 45-minute block limit. It must exit 0, and the doctor's `payloads` row
    (`--tsv`) must then be `ok` and name what it found installed. On Windows,
    both the installer and doctor must exit 0 before an `ok` payloads row

@@ -43,7 +43,7 @@ REAL_CURL=$(command -v curl) || {
 REMOTE=$TEST_TMP/remote
 FIXTURE=$TEST_TMP/repo
 mkdir -p "$TEST_TMP/bin" "$FIXTURE/scripts/commands" "$FIXTURE/lib" "$FIXTURE/config" \
-    "$REMOTE/coding-agent-kit/main" "$REMOTE/PyMOLScripts/main" "$REMOTE/awesome-skills/main"
+    "$REMOTE/coding-agent-kit/main" "$REMOTE/PyMOLScripts/main" "$REMOTE/awesome-skills/main" "$REMOTE/sherlock-kit/main"
 cp "$REPO_ROOT/scripts/commands/payloads-sync.sh" "$FIXTURE/scripts/commands/"
 cp "$REPO_ROOT/dotfiles" "$FIXTURE/dotfiles"
 # The guard and .chezmoiroot make the fixture a source a chezmoi config can name.
@@ -132,6 +132,25 @@ record-cwd skills
 mkdir -p "$HOME/.local/share/awesome-skills"
 printf '{}\n' >"$HOME/.local/share/awesome-skills/claude.json"
 SH
+cat >"$REMOTE/sherlock-kit/main/install.sh" <<'SH'
+#!/bin/sh
+printf 'shk-install [%s] stdin=[%s]\n' "$*" "$(cat)" >>"$EVENTS"
+record-cwd shk
+[ "${FAKE_SHK_STATUS:-0}" = 0 ] || exit "$FAKE_SHK_STATUS"
+root=$HOME/.local/share/fake-shk
+mkdir -p "$HOME/.local/bin" "$root"
+printf '#!/bin/sh\nexit 97\n' >"$root/shk"
+chmod +x "$root/shk"
+[ -L "$HOME/.local/bin/shk" ] || ln -s "$root/shk" "$HOME/.local/bin/shk"
+for client in .codex .claude; do
+    for site in sherlock-kit sherlock-kit-marlowe; do
+        mkdir -p "$HOME/$client/skills" "$root/$site"
+        printf 'skill\n' >"$root/$site/SKILL.md"
+        link=$HOME/$client/skills/$site
+        [ -L "$link" ] || ln -s "$root/$site" "$link"
+    done
+done
+SH
 chmod +x "$TEST_TMP/bin/curl" "$TEST_TMP/bin/record-cwd"
 CASE=0
 # new_home: a fresh HOME and event log for the next case.
@@ -217,7 +236,9 @@ now
 [[ "$STATUS" == 0 ]] || fail '--now failed'
 expect_events "kit-install [--managed --channel main] stdin=[]
 pymol-install []
-skills-install [] bash=yes"
+skills-install [] bash=yes
+shk-install [] stdin=[]"
+expect_line "$OUT" '[dotfiles] [step] shk: installing'
 expect_line "$OUT" '[dotfiles] [step] kit: installing'
 expect_line "$OUT" '[dotfiles] [ok] skills: install done'
 [[ -z "$(find "$TEST_TMP" -maxdepth 1 -name 'dotfiles-payload.*')" ]] || fail 'a download was left behind'
@@ -232,10 +253,33 @@ mv "$TEST_TMP/original-kit.sh" "$kit_script"
 expect_events 'kit-install [--managed --channel main] stdin=[]
 new-bootstrap
 pymol-install []
-skills-install [] bash=yes'
+skills-install [] bash=yes
+shk-install [] stdin=[]'
+expect_line "$OUT" '[dotfiles] [step] shk: updating'
 expect_line "$OUT" '[dotfiles] [step] kit: updating'
 expect_line "$OUT" '[dotfiles] [ok] kit: update done'
 expect_no_state '--now'
+
+# An explicit shk sync selects only shk. Its probe requires both site skills in
+# both personal roots and the launcher, without running any of them.
+for client in .codex .claude; do
+    for site in sherlock-kit sherlock-kit-marlowe; do
+        rm "$HOME_DIR/$client/skills/$site"
+        : >"$EVENTS"
+        in_env "$FIXTURE/dotfiles" sync shk >"$OUT" 2>"$ERR" || fail 'sync shk failed'
+        expect_events 'shk-install [] stdin=[]'
+        expect_line "$OUT" '[dotfiles] [step] shk: installing'
+    done
+done
+rm "$HOME_DIR/.local/bin/shk"
+now shk
+expect_line "$OUT" '[dotfiles] [step] shk: installing'
+FAKE_SHK_STATUS=75 now shk
+[[ "$STATUS" == 0 ]] || fail 'a busy Sherlock kit failed sync'
+expect_text "$OUT" 'shk: another run holds its lock'
+FAKE_SHK_STATUS=3 now shk
+[[ "$STATUS" == 1 ]] || fail 'a Sherlock kit conflict succeeded'
+expect_text "$ERR" 'shk: stopped for a person (exit 3)'
 
 # A failed bootstrap download must not run the installed copy or try a
 # later download. A lock held by another kit update is still exit 75.
@@ -289,7 +333,8 @@ FAKE_KIT_STATUS=1 now
 [[ "$STATUS" == 1 ]] || fail '--now did not fail for a failed item'
 expect_events 'kit-install [--managed --channel main] stdin=[]
 pymol-install []
-skills-install [] bash=yes'
+skills-install [] bash=yes
+shk-install [] stdin=[]'
 RERUN="'$FIXTURE/dotfiles' payloads sync"
 expect_text "$ERR" "[dotfiles] [error] kit: install failed (exit 1); retry with: $RERUN kit"
 FAKE_PYMOL_STATUS=75 now pymol
@@ -385,10 +430,10 @@ new_home
 mkdir "$TEST_TMP/caller"
 printf 'planted\n' >"$TEST_TMP/caller/json.py"
 pushd "$TEST_TMP/caller" >/dev/null
-now kit pymol skills
+now kit pymol skills shk
 popd >/dev/null
 [[ "$STATUS" == 0 ]] || fail 'the installs from a planted working directory failed'
-for item in kit pymol skills; do
+for item in kit pymol skills shk; do
     read -r cwd <"$EVENTS.$item-cwd" || fail "the $item fake recorded no working directory"
     [[ "$cwd" == / ]] || fail "$item's download ran in $cwd, not in /"
 done
@@ -416,9 +461,9 @@ if PATH=/usr/bin:/bin git --version >/dev/null 2>&1; then
         PATH=/usr/bin:/bin git rev-parse --absolute-git-dir 2>/dev/null) || :
     [[ -n "$found" && "$found" -ef "$TEST_TMP/.git" ]] ||
         fail "git does not find the planted $TEST_TMP/.git from below it (found [$found]); the check proves nothing"
-    PROBE_GIT=1 now kit pymol skills
+    PROBE_GIT=1 now kit pymol skills shk
     [[ "$STATUS" == 0 ]] || fail 'the installs beside a planted TMPDIR/.git failed'
-    for item in kit pymol skills; do
+    for item in kit pymol skills shk; do
         found=$(cat "$EVENTS.$item-git") || fail "the $item fake did not probe git"
         [[ -z "$found" || ! "$found" -ef "$TEST_TMP/.git" ]] ||
             fail "git run by the $item installer found the planted $TEST_TMP/.git from $(cat "$EVENTS.$item-cwd")"

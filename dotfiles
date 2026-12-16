@@ -21,6 +21,7 @@ usage() {
                 '  doctor          Check this host (offline and write-free by default)' \
                 '  setup           Install host tools; --check plans without writes' \
                 '  payloads sync   Install or update selected payload repos' \
+                '  sync            Short form of payloads sync' \
                 '  dev test        Run repository tests' \
                 '  dev check       Run pre-commit checks from this checkout' \
                 '  help [COMMAND]  Show help without running a backend' \
@@ -63,6 +64,8 @@ usage() {
             ;;
         'payloads sync')
             printf '%s\n' 'Usage: dotfiles payloads sync [ITEM...]' \
+                '       dotfiles sync [ITEM...]' \
+                'Unix items: kit, pymol, skills, shk (CLI and both cluster skills).' \
                 'Install or update the selected items from the latest commit on main.' \
                 'Omit ITEM to use backend defaults. Maintenance blocks execution.' \
                 '  -h, --help        Show this help'
@@ -94,6 +97,7 @@ help_path() {
         1)
             case $1 in
                 doctor | setup | payloads | dev) usage "$1" ;;
+                sync) usage 'payloads sync' ;;
                 *) cli_error "unknown help command: $1" ;;
             esac
             ;;
@@ -159,6 +163,7 @@ case $command in
         exit 0
         ;;
     doctor | setup) ;;
+    sync) command='payloads sync' ;;
     payloads | dev)
         case ${1-} in
             '')

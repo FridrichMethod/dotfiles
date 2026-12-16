@@ -1234,9 +1234,9 @@ if [ "$tsv" = 1 ]; then
     printf '%s\tclaude\tai\t%s\tdocs/bootstrap.md S5-claude\n' "$claude" "$HOME/.local/bin/claude"
     printf '%s\tchezmoi-config\tcore\tconfig of %s\tdocs/bootstrap.md H7-deploy\n' "$deployed" "$HOME"
     if [ -f "$HOME/.local/share/e2e-payloads" ]; then
-        printf 'ok\tpayloads\tai\tinstalled: kit, pymol, skills\t-\n'
+        printf 'ok\tpayloads\tai\tinstalled: kit, pymol, skills, shk\t-\n'
     else
-        printf 'warn\tpayloads\tai\tnot installed: kit, pymol, skills\tdocs/bootstrap.md H7-payloads\n'
+        printf 'warn\tpayloads\tai\tnot installed: kit, pymol, skills, shk\tdocs/bootstrap.md H7-payloads\n'
     fi
 else
     printf '[dotfiles] [ok] core git: 2.43.0\n'
@@ -1253,7 +1253,7 @@ cat >"$SRC/scripts/commands/payloads-sync.sh" <<'SH'
 # e2e-harness fixture: a scripts/commands/payloads-sync.sh stand-in (see tests/e2e-harness.sh).
 [ "$*" = --now ] || { printf '[dotfiles] [error] payload-update: unknown arguments: %s\n' "$*" >&2; exit 2; }
 mkdir -p "$HOME/.local/share" && : >"$HOME/.local/share/e2e-payloads" || exit 1
-printf '%s\n' 'payload-update: installed kit, pymol, skills'
+printf '%s\n' 'payload-update: installed kit, pymol, skills, shk'
 SH
 cat >"$SRC/tests/chezmoi.sh" <<'SH'
 #!/bin/bash
@@ -1438,7 +1438,7 @@ expect_step clean home-deploy pass "home_deploy lab-ubuntu exit 0; 2 earlier fil
 expect_step clean second-apply pass 'exit 0, nothing applied, HOME untouched'
 expect_step clean check-done pass 'exit 0; nothing left to apply; no writes'
 expect_step clean login-shell pass 'exit 0; silent'
-expect_step clean payloads pass 'exit 0; doctor payloads ok: installed: kit, pymol, skills'
+expect_step clean payloads pass 'exit 0; doctor payloads ok: installed: kit, pymol, skills, shk'
 expect_step clean home-converged pass 'empty diff; 6 managed file(s), all regular'
 expect_step clean doctor-final pass 'exit 0 from the login shell'
 expect_step clean doctor-smoke pass 'exit 0 from the login shell'

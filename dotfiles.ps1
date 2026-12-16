@@ -19,6 +19,7 @@ Commands:
   doctor          Check this Windows host (offline and read-only by default).
   setup           Install host tools; --check shows work without changes.
   payloads sync   Install or update payload repositories.
+  sync            Short form of payloads sync.
   dev test        Run the test suite in a fresh PowerShell process.
   dev check       Run pre-commit run --all-files in this checkout.
   help [COMMAND]  Show help without running a backend.
@@ -61,6 +62,7 @@ Value options also accept --name=VALUE. Exit 3 means work remains.
         'payloads sync' {
             Write-Output @'
 Usage: dotfiles payloads sync [ITEM...]
+       dotfiles sync [ITEM...]
 Install or update the selected items from the latest commit on main.
 Windows supports pymol and skills. Omit ITEM to use backend defaults.
 Maintenance blocks execution.
@@ -110,6 +112,7 @@ $offset++
 switch -CaseSensitive ($command) {
     'doctor' { }
     'setup' { }
+    'sync' { $command = 'payloads sync' }
     { $_ -cin @('payloads', 'dev') } {
         if ($offset -eq $tokens.Count) { Write-DotfilesCliHelp $command; exit 0 }
         if ($tokens.Count -eq $offset + 1 -and $tokens[$offset] -cin @('--help', '-h') -and -not $helpRequested) {

@@ -17,7 +17,7 @@ need no root, and prints everything that needs a person (sudo, a browser login,
 a GUI dialog, a Slurm allocation, a login-shell change, a judgment call) as a
 HUMAN block instead of running it. Profiles and the login update never
 install a tool; only these entry points do, and only when you run them. (This
-repository's three first-party payload repos install and update, through their
+repository's four first-party payload repos install and update, through their
 own installers, only when a person runs the payload command; no login,
 profile or schedule does; see [H7-payloads](#h7-payloads-payload-repos).)
 
@@ -1616,10 +1616,10 @@ in the environment it starts from, so sessions on several nodes do not race its
 updater over the shared home. Do not leave agents running unattended on login
 nodes.
 
-**Sherlock toolkit.** Each consumer project manages its own `shk`.
-Setup, deployment and payload sync install none of its files. See
-[cluster access](hosts.md#cluster-access) for the workstation environment
-agents use to reach Sherlock and Marlowe.
+**Sherlock toolkit.** Run `dotfiles sync shk` in the login environment to
+install or update the shared command and its two skills. This uses Git and
+Python without building an HPC environment. See
+[cluster access](hosts.md#cluster-access) for job paths.
 
 **OS and glibc.** Record `cat /etc/os-release` and `ldd --version` on each
 cluster; vendor binaries and conda-forge builds each need a minimum glibc.
@@ -2030,12 +2030,12 @@ interactive `claude` or `codex`.
 
 ### H7-payloads: Payload repos
 
-Applies to every host. coding-agent-kit (the account launchers and the Claude
-helpers that `settings.json` runs; Unix only, nothing on native Windows),
-PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py`) and awesome-skills
-(`~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills/awesome-skills`)
-install and update only when a person runs `dotfiles payloads sync`: in the
-foreground, it installs each absent item and updates each installed one through the repository's own
+Every host gets PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py`) and awesome-skills
+(`~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills/awesome-skills`).
+Unix hosts also get coding-agent-kit (account launchers and Claude helpers)
+and sherlock-kit (the shared `shk` command and both site skills).
+A person runs `dotfiles sync` or `dotfiles payloads sync` in the
+foreground to install each absent item and update each installed one through the repository's own
 installer, named in [`config/payloads.tsv`](../config/payloads.tsv). No login,
 profile or schedule installs or refreshes them, on any home, and the script
 keeps no state of its own. Each sync downloads the selected repositories'
@@ -2051,7 +2051,8 @@ selects the items a run without arguments installs and the doctor checks.
 
 - **Check:** the doctor's `payloads` row (`./dotfiles doctor --host H`,
   `.\dotfiles.ps1 doctor --host win`): each selected item passes its probe, and on
-  Unix an installed kit has its three helpers in `~/.claude/coding-agent-kit/`
+  Unix the `shk` probe checks the executable and both skills for each agent.
+  An installed coding-agent-kit has its three checked helpers in `~/.claude/coding-agent-kit/`
   (`scripts/commands/doctor.ps1` checks only PyMOLScripts and awesome-skills). A shortfall only
   warns and names public payload advice. Unix doctor prints a quoted explicit
   checkout frontend with `payloads sync ITEM`; the source helper selects the

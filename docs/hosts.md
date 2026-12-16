@@ -220,15 +220,25 @@ those tests or to the profile and updater they test.
 
 ## Cluster access
 
-The [Sherlock toolkit](https://github.com/FridrichMethod/sherlock-kit) is a
-workstation tool for agents operating the clusters. Login updates and
-[payload sync](payloads.md) run without it, including on the clusters.
-Use a separate dotfiles provisioning environment on the workstation.
-For each rollout, install from the tip of the default branch with
-`sherlock-kit @ git+https://github.com/FridrichMethod/sherlock-kit`.
-Use that environment's absolute `shk` path and a separate configuration
-for each site. Keep both outside the checkout and the managed home files.
-Use only existing control masters. Never authenticate for the user.
+Run `dotfiles sync shk` in the login environment of each Unix workstation and
+each cluster. The [shk payload](payloads.md#sherlock-kit) provides one CLI
+per home. Keep the project configuration for each site separate and pass
+`--project-dir DIR` for a configuration outside the working directory.
+Use only the user's existing control masters. Never authenticate for the user.
+
+For a batch job, resolve the executable on the selected cluster from the
+workstation, after the site checks below. Supply the resulting absolute path
+to the job and record its version. Keep the release until pending jobs,
+requeues and controllers are finished.
+
+```sh
+shk exec -- sh -c 'p=$(realpath -e "$HOME/.local/bin/shk") && "$p" --version >&2 && printf "%s\n" "$p"'
+shk --site marlowe --project-dir marlowe exec -- sh -c 'p=$(realpath -e "$HOME/.local/bin/shk") && "$p" --version >&2 && printf "%s\n" "$p"'
+```
+
+Here `marlowe` is the directory with the Marlowe configuration. The quoted
+commands expand `HOME` on the remote host. They print the version to stderr
+and only print the path to stdout after the executable succeeds.
 
 ## Sherlock
 

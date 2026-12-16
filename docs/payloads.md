@@ -1,21 +1,11 @@
 # Payload repos
 
-Three first-party repositories are installed on every host but are not part
-of this one: [coding-agent-kit](https://github.com/FridrichMethod/coding-agent-kit)
-(the `codex-as` and `claude-as` account launchers, their completions and the
-Claude status line, notification and Git hook check helpers; Linux, macOS and
-WSL only, nothing on native Windows),
-[PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) (the PyMOL
-start-up configuration) and
-[awesome-skills](https://github.com/FridrichMethod/awesome-skills) (the skill
-library of Claude Code and Codex). Each repository owns its installation,
-update, selection and locking, and documents one command that installs it and
-one that updates it. Dotfiles runs those commands only when a person asks:
-`dotfiles payloads sync` (or the interactive `sync-payloads` shortcut) runs the
-internal payload backend, `scripts/commands/payloads-sync.sh` (Unix) or
-`scripts/commands/payloads-sync.ps1` (native Windows), and
-[`config/payloads.tsv`](../config/payloads.tsv) names them. No login, profile
-or schedule installs or refreshes them.
+Run `dotfiles sync` to install or update the payloads for this host. The full
+command `dotfiles payloads sync` and interactive `sync-payloads` use the same
+backend, `scripts/commands/payloads-sync.sh` on Unix or
+`scripts/commands/payloads-sync.ps1` on native Windows. Each repository owns
+its installer, updates, selection and locking. [The manifest](../config/payloads.tsv)
+lists the commands. No login, profile or schedule runs them.
 
 By default each sync follows the latest commit on each selected repository's
 `main` branch. An untagged commit is eligible as soon as it reaches `main`.
@@ -24,9 +14,10 @@ Each repository's README documents what it installs and the state it keeps.
 
 | Item | Repository | Unix | Native Windows |
 | --- | --- | --- | --- |
-| `kit` | coding-agent-kit | a managed install from `main` with `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and the four helpers in `~/.claude/coding-agent-kit/` | nothing: the kit is not available there (it has no `windows-*` rows) |
-| `pymol` | PyMOLScripts | `~/.pymolrc` and `~/.pymolrc.py` | the same two files in `$HOME` |
-| `skills` | awesome-skills | its skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
+| `kit` | [coding-agent-kit](https://github.com/FridrichMethod/coding-agent-kit) | A managed install from `main` with `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and four helpers in `~/.claude/coding-agent-kit/` | skipped |
+| `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | `~/.pymolrc` and `~/.pymolrc.py` | the same two files in `$HOME` |
+| `skills` | [awesome-skills](https://github.com/FridrichMethod/awesome-skills) | Skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
+| `shk` | [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) | [Shared CLI and both site skills](#sherlock-kit) for workstations, Sherlock and Marlowe | skipped |
 
 `home/.policy/claude-settings.json` runs the helpers by their home-relative
 path, for example
@@ -49,9 +40,9 @@ rejects duplicate rows and unknown fields.
 | Field | Meaning |
 | --- | --- |
 | `unix-probe`, `windows-probe` | succeeds once the item is installed; until then the backend runs its install command, after that its update command |
-| `unix-install`, `windows-install` | the first-install command; an item without a `windows-install` row (the kit) is not available on native Windows: it is no default item there, and a run that names it says so (exit 0) |
-| `unix-update`, `windows-update` | optional update command. All three items reuse the install command for updates. |
-| `person-status` | an exit status with which the repo stops for a person, whose message names what to do; the backend words such a failure as one that waits for a person. `3` for both: PyMOLScripts at a locally edited `~/.pymolrc` or `~/.pymolrc.py`, which it leaves alone (see [the hook](#unix)); awesome-skills where it will not go on alone: an interrupted update it cannot undo because a file it would restore was edited since, an update that would remove many installed skills at once, a Codex skill folder that would pass 1,990 entries, or a Codex folder layout it cannot use; its message names the command to run, such as `--restore` |
+| `unix-install`, `windows-install` | First install. Windows skips items without a `windows-install` row (`kit` and `shk`) and reports an explicit request for either with exit 0. |
+| `unix-update`, `windows-update` | Optional update command. All four items reuse the install command for updates. |
+| `person-status` | A stop that needs a person. Exit 3 covers local PyMOL rc edits, a conflicting sherlock-kit destination, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
 
 The Unix backend evaluates `unix-*` entries in POSIX `sh`. The Windows
 backend evaluates `windows-*` entries in PowerShell 7. Each backend provides
@@ -135,7 +126,8 @@ profile or schedule installs or updates a payload repo. The frontend invokes
 the internal backend directly with `--now`; the backend keeps no state of its own.
 
 ```sh
-sync-payloads [kit] [pymol] [skills]                      # home/dot_aliases; follows the chezmoi config
+sync-payloads [kit] [pymol] [skills] [shk]                # home/dot_aliases; follows the chezmoi config
+dotfiles sync shk                                         # only sherlock-kit and its skills
 sync-skills                                               # sync-payloads skills
 dotfiles payloads sync [ITEM...]                         # default: DOTFILES_PAYLOAD_ITEMS
 ~/dotfiles/dotfiles payloads sync [ITEM...]                # explicit checkout, before configuration
@@ -157,14 +149,14 @@ a public interface. Public commands retain the backend's status and maintenance
 refusal: `dotfiles: payload update refused during maintenance.` and exit 1.
 
 A run takes the items it is given, else those of `DOTFILES_PAYLOAD_ITEMS`
-(unset: all three; set but empty: none), and exits 1 before anything runs
+(unset: all four; set but empty: none), and exits 1 before anything runs
 when one is unknown.
 For each item in order it runs the install command while the item's probe
 fails and the update command once it passes, with stdin closed, and ends the
 item with one line:
 
 - exit 0: `kit: install done` or `kit: update done`;
-- exit 75, which the kit's and awesome-skills' installers return while
+- exit 75, which coding-agent-kit, sherlock-kit and awesome-skills return while
   another run holds their lock (PyMOLScripts takes none): the info line
   `kit: another run holds its lock; run sync-payloads kit again once it has
   finished`, and no failure;
@@ -209,10 +201,9 @@ override.
 `scripts/commands/payloads-sync.ps1` is the internal Windows backend: the
 tail of `home/Documents/PowerShell/profile.ps1` runs only the update
 hook. Its items are those with a `windows-install` row, PyMOLScripts and
-awesome-skills: the kit has none, since it installs nothing on native
-Windows, so a run that names it, as an argument or in
-`DOTFILES_PAYLOAD_ITEMS`, prints `kit: not available on native Windows ...`
-and leaves it out without a failure. It keeps the Unix contract:
+awesome-skills. Naming `kit` or `shk` as an argument or in
+`DOTFILES_PAYLOAD_ITEMS` reports that the item is unavailable on native
+Windows and skips it without a failure. It keeps the Unix contract:
 `DOTFILES_PAYLOAD_ITEMS`, `DOTFILES_PAYLOAD_TIMEOUT`, install or update in the
 foreground, an unknown item failing the run, exit 75 no failure and the
 `person-status` wording. It exits 1 when an item failed
@@ -255,7 +246,7 @@ Never elevate payload installation.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `DOTFILES_PAYLOAD_ITEMS` | `kit pymol skills` (native Windows: `pymol skills`, the items with a `windows-install` row) | the items a run without arguments installs or updates and the doctor's `payloads` row checks, separated by spaces; set but empty selects none; on native Windows a named item without a `windows-install` row (the kit) is left out |
+| `DOTFILES_PAYLOAD_ITEMS` | `kit pymol skills shk` on Unix, `pymol skills` on native Windows | Space-separated items to sync by default and check in the doctor. An empty value selects none. Native Windows skips items without a `windows-install` row. |
 | `DOTFILES_PAYLOAD_TIMEOUT` | `60` | the bound in seconds for each installer script download |
 
 Set them in the environment your terminals and ssh sessions start with: every
@@ -289,7 +280,7 @@ lock: concurrent runs converge.
   [H7-payloads](bootstrap.md#h7-payloads-payload-repos)) runs each selected
   item's probe and, once the kit's passes, checks that the three Claude helpers are
   in `~/.claude/coding-agent-kit/`; `.\dotfiles.ps1 doctor` checks only the items with
-  a `windows-install` row, so neither the kit nor its helpers, and names an
+  a `windows-install` row, skipping `kit` and `shk`, and names an
   item the file does not know. Missing items end with public payload advice.
   Windows doctor uses `sync-payloads ITEM` only when a valid config and installed
   launcher reach its own checkout; otherwise it names its own quoted frontend.
@@ -355,6 +346,28 @@ and their contract documentation together, in one reviewed change:
 
 A probe that never passes makes every run reinstall the item; a probe that
 passes too early makes the hook update an item that was never installed.
+
+## Sherlock Kit
+
+Run `dotfiles sync shk` to install or update the shared CLI and skills in
+this home. A default Unix sync includes this item. The same command works
+on the clusters from their login environments. It runs sherlock-kit's
+`main/install.sh` with Git and Python 3.11 or newer. No project environment,
+package build or account login is needed. An occupied destination stops the
+installer for review. Check `~/.local/bin/shk --version` for the selected
+commit.
+
+The installer owns `~/.local/share/sherlock-kit`, `~/.local/bin/shk` and
+the `sherlock-kit` and `sherlock-kit-marlowe` skills in both `~/.codex/skills`
+and `~/.claude/skills`. A single release switch updates the CLI and all four
+skill links. The offline doctor checks the executable and the four
+`SKILL.md` files. `sync-skills` selects awesome-skills alone.
+
+Keep configuration and validators in each project. An activated project
+environment can still provide its own `shk`. Check `command -v shk` to see
+which one the shell selected. [Resolve the cluster path](hosts.md#cluster-access)
+for jobs so later updates leave pending and requeued work on its original
+release.
 
 ## The kit on a dotfiles host
 
@@ -435,6 +448,7 @@ sync-payloads                                   # each item: install done or upd
 ls ~/.claude/coding-agent-kit/                  # check-git-hooks.cjs notify.cjs prune-codex-sessions.cjs statusline.cjs
 readlink ~/.local/bin/codex-as                  # a path in the kit's managed root, .../current/bin/codex-as
 codex-as --version                              # coding-agent-kit X.Y.Z (managed main-<full-commit-id>, channel main)
+shk --version                                   # sherlock-kit with its Git commit
 ls -l ~/.pymolrc ~/.pymolrc.py                  # regular files
 ```
 

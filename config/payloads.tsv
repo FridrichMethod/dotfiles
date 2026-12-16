@@ -9,18 +9,16 @@
 #   windows-probe    runs its install command, after that its update command
 #   unix-install     the first-install command; an item without a
 #   windows-install  windows-install row is not available on native Windows
-#                    (the kit: coding-agent-kit runs on Linux, macOS and WSL)
-#   unix-update      optional update command. All three repositories use
+#                    (kit and shk run on Linux, macOS and WSL)
+#   unix-update      optional update command. All four repositories use
 #   windows-update   their install command for updates by default.
 #   person-status    an exit status with which the repo stops for a person,
 #                    which the hook and the doctor word as such; its message
-#                    names what to do (3 for both: PyMOLScripts at a locally
-#                    edited rc file, which it leaves alone; awesome-skills at
-#                    an interrupted update it cannot undo alone)
-# The probes test the paths each installer documents as an install: the kit's
-# managed root (its current/install.sh), PyMOL's two rc files, and
-# awesome-skills' ownership manifests (claude.json, codex.json in its state
-# directory) or library clone.
+#                    names what to do (3 for a PyMOL rc edit, an interrupted
+#                    skills update or a conflicting Sherlock installation)
+# The probes test each documented installation. Check the account kit's
+# managed root (current/install.sh), PyMOL's two rc files, awesome-skills'
+# ownership manifests or library clone, and shk with both skills per agent.
 # Unix values are POSIX sh and Windows values PowerShell 7. The hook
 # evaluates them with these download helpers:
 #   payload_script INTERPRETER SOURCE [ARG...]       (sh)
@@ -43,3 +41,6 @@ skills	unix-probe	test -f "$HOME/.local/share/awesome-skills/claude.json" || tes
 skills	unix-install	payload_script bash https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.sh
 skills	windows-probe	(Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/claude.json')) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/codex.json')) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/library'))
 skills	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.ps1'
+shk	person-status	3
+shk	unix-probe	test -f "$HOME/.local/bin/shk" && test -x "$HOME/.local/bin/shk" && test -f "$HOME/.codex/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit-marlowe/SKILL.md"
+shk	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/sherlock-kit/main/install.sh
