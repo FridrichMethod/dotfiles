@@ -443,10 +443,9 @@ selects the installer and platform. A managed kit on a release channel
 switches to `main` with `sync-payloads kit`. Run `codex-as --version` to
 see the installed commit.
 
-awesome-skills manages its own copies under `~/.claude/skills/`,
-`~/.codex/skills/` and `~/.agents/skills/awesome-skills/`. Codex reads
-both of its roots. Selection and migration stay with that repository's
-installer.
+`dotfiles sync skills` applies the [Workstation profile](docs/payloads.md#skills)
+to both Claude Code and Codex on every run. It installs the full bundled
+library and limits automatic discovery to the router and curated skills.
 
 On native Windows use `dotfiles payloads sync`, these profile functions, or
 `& CHECKOUT\dotfiles.ps1 payloads sync` in an ordinary, unelevated PowerShell.

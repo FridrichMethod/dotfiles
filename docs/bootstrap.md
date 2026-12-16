@@ -2040,8 +2040,9 @@ installer, named in [`config/payloads.tsv`](../config/payloads.tsv). No login,
 profile or schedule installs or refreshes them, on any home, and the script
 keeps no state of its own. Each sync downloads the selected repositories'
 installers from `main` and follows the latest commit, including untagged
-commits. The kit's bootstrap uses `--managed --channel main` for both
-installation and updates.
+commits. For both installation and updates, the kit's bootstrap uses
+`--managed --channel main` and awesome-skills applies the
+[Workstation profile](payloads.md#skills) to both clients.
 [payloads.md](payloads.md) is the contract.
 
 setup-host prints this as a non-blocking judgment block until the doctor's

@@ -524,7 +524,9 @@ the hooks read. Nothing installs unless a person runs it: a call without
 `--now` first (none, a bare item or an unknown argument, under maintenance
 too) prints one usage line on stderr and exits 2; none writes state, and a
 login through `home/dot_profile` runs no installer. `--now` installs the
-default items in config order with stdin closed. The `dotfiles sync shk`
+default items in config order with stdin closed. Both payload suites check
+the exact [Workstation arguments](payloads.md#skills) received by the fake
+skills installer on the first run and on update. The `dotfiles sync shk`
 case checks selection and recreation of missing CLI and personal skill links
 using a fake installer. A second run picks up a
 changed kit bootstrap from `main` and passes `--managed --channel main`

@@ -55,11 +55,6 @@ try {
     Assert-True (-not ($config -match "(?m)^(kit|shk)`twindows-")) 'A Unix-only payload has a Windows installer or probe.'
     $config = $config.Replace('https://raw.githubusercontent.com/FridrichMethod/', $base).Replace('Join-Path $HOME ', 'Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME ')
     Assert-True (-not ($config -match 'https?://')) 'config/payloads.tsv names a URL outside raw.githubusercontent.com/FridrichMethod'
-    # A row only this fixture has, so the generic field keeps its coverage
-    # though no Windows item of the real file uses it: an update command
-    # that runs an installed script (skills).
-    $config = $config.TrimEnd() + "`n" +
-        "skills`twindows-update`tInvoke-DotfilesPayloadScript (Join-Path `$env:LOCALAPPDATA 'awesome-skills/update.ps1') -Update`n"
     Write-Fixture (Join-Path $fixture 'config/payloads.tsv') $config
     Write-Fixture (Join-Path $fixture 'scripts/commands/payloads-sync.ps1') ([IO.File]::ReadAllText((Join-Path $repoRoot 'scripts/commands/payloads-sync.ps1')))
     Write-Fixture (Join-Path $fixture 'lib/terminal.ps1') ([IO.File]::ReadAllText((Join-Path $repoRoot 'lib/terminal.ps1')))
@@ -93,7 +88,7 @@ if ($env:FAKE_PYMOL_STATUS -and $env:FAKE_PYMOL_STATUS -ne '0') { exit ([int]$en
 foreach ($name in '.pymolrc', '.pymolrc.py') { [IO.File]::WriteAllText((Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME $name), '') }
 '@
     Write-Fixture (Join-Path $remote 'awesome-skills/main/install.ps1') @'
-Add-Content -LiteralPath $env:PAYLOAD_EVENTS -Value "skills-install [$args]"
+Add-Content -LiteralPath $env:PAYLOAD_EVENTS -Value "skills-install [$($args -join '] [')]"
 $here = Split-Path -Parent $PSCommandPath
 $mode = if (-not $IsWindows) { "$(& ls -ld $here)".Substring(0, 10) }
 else {
@@ -162,9 +157,10 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $Case.Data 'dotfiles'))) "$What kept payload state"
     }
     # The default items are those with a windows-install row, in config order.
-    $installAll = "pymol-install []`nskills-install []"
+    $skillsEvent = 'skills-install [--non-interactive] [--profile] [workstation]'
+    $installAll = "pymol-install []`n$skillsEvent"
 
-    Test-Case '-Now installs the items with a windows-install row in config order; an installed one runs its update row' {
+    Test-Case '-Now installs in config order and reapplies Workstation on update' {
         $case = New-Case
         $run = Invoke-Hook $case @('-Now')
         Assert-True ($run.Code -eq 0) $run.Text
@@ -173,7 +169,8 @@ if (`$env:FAKE_SKILLS_STATUS -and `$env:FAKE_SKILLS_STATUS -ne '0') { exit ([int
         Assert-True (-not $run.Text.Contains('kit')) "the default items named the kit: $($run.Text)"
         Clear-Events $case
         $run = Invoke-Hook $case @('-Now', 'skills', 'pymol')
-        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq "skills-update [-Update True]`npymol-install []") "update: $(Get-Events $case); output: $($run.Text)"
+        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq "$skillsEvent`npymol-install []") "update: $(Get-Events $case); output: $($run.Text)"
+        Assert-True ($run.Text.Contains('[dotfiles] [ok] skills: update done')) $run.Text
         Assert-True (-not @(Get-ChildItem -LiteralPath (Join-Path $case.Root 'tmp') -Filter 'dotfiles-payload-*').Count) 'a download was left behind'
         Assert-NoState $case 'a -Now run'
     }
@@ -310,6 +307,11 @@ exit 0
         Assert-True ($run.Code -eq 1 -and $run.Text.Contains('cannot run')) "exit $($run.Code): $($run.Text)"
         Assert-True ((Get-Events $case) -ceq '') "events: $(Get-Events $case)"
     }
+    # Only the installed-script tests need an explicit update row. The real
+    # config reuses the downloaded installer on every sync.
+    $config = $config.TrimEnd() + "`n" +
+        "skills`twindows-update`tInvoke-DotfilesPayloadScript (Join-Path `$env:LOCALAPPDATA 'awesome-skills/update.ps1') -Update`n"
+    Write-Fixture (Join-Path $fixture 'config/payloads.tsv') $config
     Test-Case 'every installer, a download or an installed script, runs in $PSHOME, never in the caller''s working directory' {
         # The caller's directory may be an untrusted checkout (a VS Code
         # terminal starts in its workspace, holding a git.cmd here), and

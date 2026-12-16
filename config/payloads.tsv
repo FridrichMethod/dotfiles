@@ -38,9 +38,9 @@ pymol	windows-probe	(Test-Path -LiteralPath (Join-Path $HOME '.pymolrc') -PathTy
 pymol	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.ps1'
 skills	person-status	3
 skills	unix-probe	test -f "$HOME/.local/share/awesome-skills/claude.json" || test -f "$HOME/.local/share/awesome-skills/codex.json" || test -d "${XDG_DATA_HOME:-$HOME/.local/share}/awesome-skills/library"
-skills	unix-install	payload_script bash https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.sh
+skills	unix-install	payload_script bash https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.sh --non-interactive --profile workstation
 skills	windows-probe	(Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/claude.json')) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/codex.json')) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/library'))
-skills	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.ps1'
+skills	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.ps1' --non-interactive --profile workstation
 shk	person-status	3
 shk	unix-probe	test -f "$HOME/.local/bin/shk" && test -x "$HOME/.local/bin/shk" && test -f "$HOME/.codex/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit-marlowe/SKILL.md"
 shk	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/sherlock-kit/main/install.sh

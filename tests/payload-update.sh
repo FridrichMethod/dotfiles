@@ -124,7 +124,8 @@ fi
 SH
 cat >"$REMOTE/awesome-skills/main/install.sh" <<'SH'
 #!/bin/bash
-printf 'skills-install [%s] bash=%s\n' "$*" "${BASH_VERSION:+yes}" >>"$EVENTS"
+printf -v argv ' [%s]' "$@"
+printf 'skills-install%s bash=%s\n' "$argv" "${BASH_VERSION:+yes}" >>"$EVENTS"
 here=$(dirname -- "$0")
 printf '%s\n%s\n%s\n' "$here" "$(ls -ld -- "$here" | cut -c1-10)" "$(ls -A -- "$here")" >"$EVENTS.skills-dir"
 record-cwd skills
@@ -231,12 +232,13 @@ expect_no_state 'a login'
 
 # --now installs the default items in config order with stdin closed.
 # A repeat run must use each repository's current bootstrap again.
+skills_event='skills-install [--non-interactive] [--profile] [workstation] bash=yes'
 new_home
 now
 [[ "$STATUS" == 0 ]] || fail '--now failed'
 expect_events "kit-install [--managed --channel main] stdin=[]
 pymol-install []
-skills-install [] bash=yes
+$skills_event
 shk-install [] stdin=[]"
 expect_line "$OUT" '[dotfiles] [step] shk: installing'
 expect_line "$OUT" '[dotfiles] [step] kit: installing'
@@ -250,11 +252,12 @@ printf '%s\n' 'echo new-bootstrap >>"$EVENTS"' >>"$kit_script"
 now
 mv "$TEST_TMP/original-kit.sh" "$kit_script"
 [[ "$STATUS" == 0 ]] || fail 'updating through the main bootstrap failed'
-expect_events 'kit-install [--managed --channel main] stdin=[]
+expect_events "kit-install [--managed --channel main] stdin=[]
 new-bootstrap
 pymol-install []
-skills-install [] bash=yes
-shk-install [] stdin=[]'
+$skills_event
+shk-install [] stdin=[]"
+expect_line "$OUT" '[dotfiles] [ok] skills: update done'
 expect_line "$OUT" '[dotfiles] [step] shk: updating'
 expect_line "$OUT" '[dotfiles] [step] kit: updating'
 expect_line "$OUT" '[dotfiles] [ok] kit: update done'
@@ -307,8 +310,8 @@ FAKE_PYMOL_DELAY=1 now pymol
 # unknown item fails before anything runs.
 new_home
 DOTFILES_PAYLOAD_ITEMS='skills kit' now
-expect_events 'skills-install [] bash=yes
-kit-install [--managed --channel main] stdin=[]'
+expect_events "$skills_event
+kit-install [--managed --channel main] stdin=[]"
 : >"$EVENTS"
 DOTFILES_PAYLOAD_ITEMS='' now
 [[ "$STATUS" == 0 ]] || fail 'an empty selection failed'
@@ -331,10 +334,10 @@ expect_events ''
 new_home
 FAKE_KIT_STATUS=1 now
 [[ "$STATUS" == 1 ]] || fail '--now did not fail for a failed item'
-expect_events 'kit-install [--managed --channel main] stdin=[]
+expect_events "kit-install [--managed --channel main] stdin=[]
 pymol-install []
-skills-install [] bash=yes
-shk-install [] stdin=[]'
+$skills_event
+shk-install [] stdin=[]"
 RERUN="'$FIXTURE/dotfiles' payloads sync"
 expect_text "$ERR" "[dotfiles] [error] kit: install failed (exit 1); retry with: $RERUN kit"
 FAKE_PYMOL_STATUS=75 now pymol
@@ -519,8 +522,8 @@ cp "$REPO_ROOT/home/dot_local/bin/executable_dotfiles" "$HOME_DIR/.local/bin/dot
 in_env bash --noprofile --norc -c 'shopt -s expand_aliases; . "$1"
 sync-skills
 sync-payloads pymol' _ "$REPO_ROOT/home/dot_aliases" >"$OUT" 2>"$ERR" || fail 'the aliases failed'
-expect_events 'skills-install [] bash=yes
-pymol-install []'
+expect_events "$skills_event
+pymol-install []"
 
 # The kit's zsh completions: .zshrc puts their directory on fpath before
 # oh-my-zsh's compinit.

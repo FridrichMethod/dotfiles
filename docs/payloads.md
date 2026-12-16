@@ -113,9 +113,21 @@ tip under its own lock and switches the managed `current` link. A failed
 download fails the update and leaves the installed kit alone. Dotfiles never
 falls back to a tag or to an installed copy of the script.
 
-PyMOLScripts and awesome-skills use their `main` installers and follow
-`main` by default. The [installer overrides](#knobs) still reach each
-repository's installer.
+PyMOLScripts and awesome-skills use their `main` installers. The
+[installer overrides](#knobs) still reach each repository's installer.
+
+### Skills
+
+On Unix and native Windows, `dotfiles sync skills` passes
+`--non-interactive --profile workstation` to the awesome-skills installer.
+Every sync that includes `skills` applies the current profile to both Claude
+Code and Codex, replacing any custom selection. Both get the full bundled
+library. Only the router and curated skills are candidates for automatic
+discovery. The rest are available by name.
+
+To keep a custom selection, omit `skills` from dotfiles syncs and use the
+[awesome-skills installer](https://github.com/FridrichMethod/awesome-skills)
+directly.
 
 ## The hook
 
