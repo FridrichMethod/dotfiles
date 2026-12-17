@@ -134,6 +134,7 @@ record-cwd skills
 mkdir -p "$HOME/.local/share/awesome-skills"
 printf '{}\n' >"$HOME/.local/share/awesome-skills/claude.json"
 SH
+# The probe may only ask the launcher for its version, with stdin closed.
 cat >"$REMOTE/sherlock-kit/main/install.sh" <<'SH'
 #!/bin/sh
 printf 'shk-install [%s] stdin=[%s]\n' "$*" "$(cat)" >>"$EVENTS"
@@ -141,7 +142,8 @@ record-cwd shk
 [ "${FAKE_SHK_STATUS:-0}" = 0 ] || exit "$FAKE_SHK_STATUS"
 root=$HOME/.local/share/fake-shk
 mkdir -p "$HOME/.local/bin" "$root"
-printf '#!/bin/sh\nexit 97\n' >"$root/shk"
+printf '%s\n' '#!/bin/sh' '[ "$*" = --version ] && [ -z "$(cat)" ] && exit 0' \
+    'echo unexpected-shk-call >>"$EVENTS"' 'exit 97' >"$root/shk"
 chmod +x "$root/shk"
 [ -L "$HOME/.local/bin/shk" ] || ln -s "$root/shk" "$HOME/.local/bin/shk"
 for client in .codex .claude; do
@@ -293,7 +295,7 @@ expect_line "$OUT" '[dotfiles] [ok] kit: update done'
 expect_no_state '--now'
 
 # An explicit shk sync selects only shk. Its probe requires both site skills in
-# both personal roots and the launcher, without running any of them.
+# both personal roots and a launcher that runs.
 for client in .codex .claude; do
     for site in sherlock-kit sherlock-kit-marlowe; do
         rm "$HOME_DIR/$client/skills/$site"
@@ -306,6 +308,18 @@ done
 rm "$HOME_DIR/.local/bin/shk"
 now shk
 expect_line "$OUT" '[dotfiles] [step] shk: installing'
+# A launcher whose interpreter is gone is still an executable file. The sync
+# installs again, which repairs it, and the next one updates.
+printf '#!/bin/sh\nexec "%s" run.py "$@"\n' "$TEST_TMP/no-such-python" >"$HOME_DIR/.local/share/fake-shk/shk"
+: >"$EVENTS"
+for doing in installing updating; do
+    printf 'not for the launcher\n' | in_env "$FIXTURE/dotfiles" sync shk >"$OUT" 2>"$ERR" ||
+        fail 'sync shk with a broken launcher failed'
+    expect_line "$OUT" "[dotfiles] [step] shk: $doing"
+    in_env "$HOME_DIR/.local/bin/shk" --version </dev/null || fail 'sync shk left a broken launcher'
+done
+expect_events 'shk-install [] stdin=[]
+shk-install [] stdin=[]'
 FAKE_SHK_STATUS=75 now shk
 [[ "$STATUS" == 0 ]] || fail 'a busy Sherlock kit failed sync'
 expect_text "$OUT" 'shk: another run holds its lock'

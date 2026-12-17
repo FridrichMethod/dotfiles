@@ -2053,7 +2053,8 @@ selects the items a run without arguments installs and the doctor checks.
 
 - **Check:** the doctor's `payloads` row (`./dotfiles doctor --host H`,
   `.\dotfiles.ps1 doctor --host win`): each selected item passes its probe, and on
-  Unix the `shk` probe checks the executable and both skills for each agent.
+  Unix the `shk` probe checks both skills for each agent and that
+  `~/.local/bin/shk --version` succeeds.
   An installed coding-agent-kit has its three checked helpers in `~/.claude/coding-agent-kit/`
   (`scripts/commands/doctor.ps1` checks PyMOLScripts, awesome-skills and mplplots). A shortfall only
   warns and names public payload advice. Unix doctor prints a quoted explicit

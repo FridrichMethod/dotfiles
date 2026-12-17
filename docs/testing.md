@@ -529,10 +529,10 @@ the exact [Workstation arguments](payloads.md#skills) received by the fake
 skills installer on the first run and on update. The `dotfiles sync mplplots`
 case checks isolated Python execution, both personal skill directories and
 the handling of missing documents and local conflicts. The `dotfiles sync shk`
-case checks selection and recreation of missing CLI and personal skill links
-using a fake installer. A second run picks up a
-changed kit bootstrap from `main` and passes `--managed --channel main`
-even if the installed kit only supports numeric channels. A missing
+case checks selection, recreation of missing CLI and personal skill links and
+repair of a launcher whose interpreter is gone, using a fake installer. A
+second run picks up a changed kit bootstrap from `main` and passes
+`--managed --channel main` even if the installed kit only supports numeric channels. A missing
 bootstrap fails the update without running the installed copy. Each run
 keeps no state of its own and waits for its installers. The suite
 also covers `DOTFILES_PAYLOAD_ITEMS` (empty selects none, an unknown item

@@ -19,7 +19,9 @@
 # The probes test each documented installation. Check the account kit's
 # managed root (current/install.sh), PyMOL's two rc files, awesome-skills'
 # ownership manifests or library clone, shk with both skills per agent and
-# the managed mplplots files in both personal skill directories.
+# the managed mplplots files in both personal skill directories. The shk
+# launcher names one Python by path, so its probe also runs shk --version.
+# The doctor runs the probes too: they must stay offline and write nothing.
 # Unix values are POSIX sh and Windows values PowerShell 7. The hook
 # evaluates them with these download helpers:
 #   payload_script INTERPRETER SOURCE [ARG...]       (sh)
@@ -43,7 +45,7 @@ skills	unix-install	payload_script bash https://raw.githubusercontent.com/Fridri
 skills	windows-probe	(Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/claude.json')) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/codex.json')) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'awesome-skills/library'))
 skills	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.ps1' --non-interactive --profile workstation
 shk	person-status	3
-shk	unix-probe	test -f "$HOME/.local/bin/shk" && test -x "$HOME/.local/bin/shk" && test -f "$HOME/.codex/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit-marlowe/SKILL.md"
+shk	unix-probe	test -f "$HOME/.local/bin/shk" && test -x "$HOME/.local/bin/shk" && test -f "$HOME/.codex/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit/SKILL.md" && test -f "$HOME/.claude/skills/sherlock-kit-marlowe/SKILL.md" && "$HOME/.local/bin/shk" --version </dev/null
 shk	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/sherlock-kit/main/install.sh
 mplplots	person-status	3
 mplplots	unix-probe	(for client in .codex .claude; do d="$HOME/$client/skills/mplplots"; for dir in "$HOME/$client" "$HOME/$client/skills" "$d" "$d/references"; do test -d "$dir" && test ! -L "$dir" || exit 1; done; for file in "$d/SKILL.md" "$d/references/style-guide.md" "$d/.mplplots.json"; do test -f "$file" && test ! -L "$file" || exit 1; done; done)

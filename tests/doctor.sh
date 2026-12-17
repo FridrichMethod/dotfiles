@@ -236,13 +236,19 @@ for name in .zshrc .profile .gitconfig; do
 done
 # The payload repos as their installers leave them (config/payloads.tsv
 # probes): the kit's managed root and Claude helpers, PyMOL's rc files and
-# the skills data directory, the shk executable and the personal skills.
+# the skills data directory, the shk launcher, which the doctor may only ask
+# for its version, and the personal skills.
 mkdir -p "$TEST_HOME/.local/share/coding-agent-kit/current" "$TEST_HOME/.claude/coding-agent-kit" \
     "$TEST_HOME/.local/share/awesome-skills"
 printf '#!/bin/sh\n' >"$TEST_HOME/.local/share/coding-agent-kit/current/install.sh"
 printf '{}\n' >"$TEST_HOME/.local/share/awesome-skills/claude.json"
 write_fake "$TEST_HOME/.local/bin/shk" <<'SH'
 #!/bin/sh
+if [ "$*" = --version ]; then
+    echo 'shk --version' >>"$EVENT_LOG"
+    echo 'shk 1.0'
+    exit 0
+fi
 echo unexpected-shk-call >>"$EVENT_LOG"
 exit 97
 SH
@@ -460,6 +466,7 @@ for id in login-tool lmod mac-clt mac-alt win-only gh-auth claude-auth codex-aut
     assert_no_row "$id"
 done
 assert_event 'fzf --version'
+assert_no_event unexpected-shk-call
 assert_no_event 'fc-list'
 [ ! -e "$TEST_HOME/.local/state/gh/device-id" ] || case_fail 'gh --version wrote its telemetry device id'
 [ ! -e "$TEST_HOME/.tldrc" ] || case_fail 'tldr --version updated its page cache'
@@ -833,10 +840,24 @@ SYNC_ADVICE="run $FIXTURE/dotfiles payloads sync ITEM"
 mv "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" "$TEST_TMP/marlowe.hidden"
 run_doctor payloads-missing-skill DOTFILES_PAYLOAD_ITEMS=shk -- --host sherlock --tsv
 assert_row payloads warn "not installed: shk: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+# An incomplete install never runs the launcher.
+assert_no_event shk
 mv "$TEST_TMP/marlowe.hidden" "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md"
 run_doctor payloads-both-skills DOTFILES_PAYLOAD_ITEMS=shk -- --host marlowe --tsv
 assert_row payloads ok 'installed: shk' -
-! grep -q unexpected-shk-call "$EVENT_LOG" || case_fail 'doctor executed shk'
+assert_event 'shk --version'
+assert_no_event unexpected-shk-call
+# A launcher whose interpreter is gone is an executable file that cannot run.
+mv "$TEST_HOME/.local/bin/shk" "$TEST_TMP/shk.hidden"
+write_fake "$TEST_HOME/.local/bin/shk" <<SH
+#!/bin/sh
+exec "$TEST_TMP/no-such-python" -I -S -B run.py "\$@"
+SH
+run_doctor payloads-broken-launcher DOTFILES_PAYLOAD_ITEMS=shk -- --host lab-ubuntu --tsv
+assert_rc 0
+assert_row payloads warn "not installed: shk: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+[ ! -s "$OUT/$CASE.err" ] || case_fail 'the broken launcher wrote to stderr'
+mv "$TEST_TMP/shk.hidden" "$TEST_HOME/.local/bin/shk"
 # A missing ownership record or a link into a checkout must not pass the
 # offline probe, even if the link resolves to the correct files.
 skill_dir=$TEST_HOME/.claude/skills/mplplots

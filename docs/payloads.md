@@ -308,8 +308,9 @@ lock: concurrent runs converge.
   The helper returns a path, never a command string.
   When the kit or one of its helpers is missing, it also says what fails until
   then. All of it is `warn`,
-  never `missing`. It only reads paths and files, never a record of an
-  earlier run, so the doctor stays read-only.
+  never `missing`. It reads paths and files, never a record of an
+  earlier run, and runs only `~/.local/bin/shk --version`, which uses no
+  network and writes nothing, so the doctor stays offline and read-only.
 - `./dotfiles setup` prints H7-payloads as a non-blocking judgment block until
   the `payloads` row is `ok`. Its run line,
   `'<checkout>/dotfiles' payloads sync`, uses the running clone on a home
@@ -396,8 +397,11 @@ commit.
 The installer owns `~/.local/share/sherlock-kit`, `~/.local/bin/shk` and
 the `sherlock-kit` and `sherlock-kit-marlowe` skills in both `~/.codex/skills`
 and `~/.claude/skills`. A single release switch updates the CLI and all four
-skill links. The offline doctor checks the executable and the four
-`SKILL.md` files. `sync-skills` selects awesome-skills alone.
+skill links. The launcher names the Python that installed it by path. The
+offline doctor checks the four `SKILL.md` files and that
+`~/.local/bin/shk --version` succeeds, so it reports `shk` as not installed
+once that Python is gone. `dotfiles sync shk` then installs it again with the
+current `python3`. `sync-skills` selects awesome-skills alone.
 
 Keep configuration and validators in each project. An activated project
 environment can still provide its own `shk`. Check `command -v shk` to see
