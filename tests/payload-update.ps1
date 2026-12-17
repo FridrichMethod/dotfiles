@@ -16,7 +16,8 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $pwsh = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('dotfiles-payload-ps-' + [Guid]::NewGuid().ToString('N'))
 $names = @('LOCALAPPDATA', 'DOTFILES_TEST_PAYLOAD_HOME', 'PAYLOAD_EVENTS', 'FAKE_PYMOL_STATUS', 'FAKE_SKILLS_STATUS',
-    'FAKE_MPLPLOTS_STATUS', 'DOTFILES_PAYLOAD_ITEMS', 'DOTFILES_PAYLOAD_TIMEOUT', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'PATH')
+    'FAKE_MPLPLOTS_STATUS', 'DOTFILES_PAYLOAD_ITEMS', 'DOTFILES_PAYLOAD_TIMEOUT', 'PYTHON_MANAGER_AUTOMATIC_INSTALL',
+    'TEMP', 'TMP', 'TMPDIR', 'HOME', 'PATH')
 $saved = @{}
 foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 $script:Passed = 0
@@ -124,6 +125,8 @@ events = Path(os.environ["PAYLOAD_EVENTS"])
 with events.open("a", encoding="utf-8") as log:
     print(f"mplplots-install [{' '.join(sys.argv[1:])}]", file=log)
 Path(f"{events}.mplplots-cwd").write_text(str(Path.cwd()), encoding="utf-8")
+automatic = os.environ.get("PYTHON_MANAGER_AUTOMATIC_INSTALL", "unset")
+Path(f"{events}.mplplots-automatic").write_text(automatic, encoding="utf-8")
 if os.environ.get("FAKE_MPLPLOTS_STATUS"):
     sys.exit(int(os.environ["FAKE_MPLPLOTS_STATUS"]))
 for client in (".codex", ".claude"):
@@ -162,7 +165,7 @@ for client in (".codex", ".claude"):
         $values = @{ LOCALAPPDATA = $Case.Data; DOTFILES_TEST_PAYLOAD_HOME = $Case.Home; PAYLOAD_EVENTS = $Case.Events
             TEMP = Join-Path $Case.Root 'tmp'; TMP = Join-Path $Case.Root 'tmp'; TMPDIR = Join-Path $Case.Root 'tmp'
             FAKE_PYMOL_STATUS = $null; FAKE_SKILLS_STATUS = $null; FAKE_MPLPLOTS_STATUS = $null; PATH = $saved.PATH
-            DOTFILES_PAYLOAD_ITEMS = $null; DOTFILES_PAYLOAD_TIMEOUT = $null }
+            DOTFILES_PAYLOAD_ITEMS = $null; DOTFILES_PAYLOAD_TIMEOUT = $null; PYTHON_MANAGER_AUTOMATIC_INSTALL = $null }
         if (-not $IsWindows) { $values['HOME'] = $Case.Home }
         foreach ($key in $Environment.Keys) { $values[$key] = $Environment[$key] }
         foreach ($key in $values.Keys) { Set-TestVariable $key $values[$key] }
@@ -213,16 +216,118 @@ for client in (".codex", ".claude"):
         Assert-True ($run.Code -eq 0 -and $run.Text.Contains('mplplots: another run holds its lock')) $run.Text
         Assert-True (-not @(Get-ChildItem -LiteralPath (Join-Path $case.Root 'tmp') -Filter 'dotfiles-payload-*').Count) 'Python installer left staging behind'
     }
-    Test-Case 'an unavailable Python is named and no Python installer runs' {
-        $case = New-Case
-        $bin = Join-Path $case.Root 'bin'
-        [void][IO.Directory]::CreateDirectory($bin)
-        if (-not $IsWindows) {
-            # The off-Windows download helper uses mkdir to protect its staging directory.
-            Copy-Item -LiteralPath (Get-Command mkdir -CommandType Application -TotalCount 1).Source -Destination $bin
+    # The Python search cases put only fake commands on PATH. Each is an sh
+    # script or, on Windows, a .cmd, which the backend finds through PATHEXT.
+    # It logs its name and arguments in EVENTS.python and the install
+    # manager's setting in EVENTS.automatic, then runs the real Python
+    # ('python'), does so only after -3 ('launcher'), or prints noise and
+    # fails as a Store alias or an old Python does ('stub'). The real
+    # commands are resolved here, since a run leaves its PATH in this process.
+    $realPython = "$(& $(if ($IsWindows) { 'python' } else { 'python3' }) -I -B -c 'import sys; print(sys.executable)')"
+    if (-not $IsWindows) {
+        $mkdir = (Get-Command mkdir -CommandType Application -TotalCount 1).Source
+        $chmod = (Get-Command chmod -CommandType Application -TotalCount 1).Source
+    }
+    function Add-FakeCommand([string]$Directory, [string]$Name, [string]$Kind) {
+        # Explicit newlines: cmd.exe wants CRLF and sh LF, whatever this file has.
+        if ($IsWindows) {
+            $lines = @('@echo off', ">>`"%PAYLOAD_EVENTS%.python`" echo $Name %*",
+                '>>"%PAYLOAD_EVENTS%.automatic" echo [%PYTHON_MANAGER_AUTOMATIC_INSTALL%]') + $(switch ($Kind) {
+                    'python' { "`"$realPython`" %*", 'exit /b %ERRORLEVEL%' }
+                    'launcher' { 'if not "%~1"=="-3" exit /b 2', "`"$realPython`" %2 %3 %4 %5 %6", 'exit /b %ERRORLEVEL%' }
+                    'stub' { 'echo fake noise', 'echo fake noise>&2', 'exit /b 9009' }
+                })
+            Write-Fixture (Join-Path $Directory "$Name.cmd") (($lines -join "`r`n") + "`r`n")
         }
-        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $bin }
+        else {
+            $lines = @('#!/bin/sh', "printf '%s\n' `"$Name `$*`" >>`"`$PAYLOAD_EVENTS.python`"",
+                'printf "[%s]\n" "$PYTHON_MANAGER_AUTOMATIC_INSTALL" >>"$PAYLOAD_EVENTS.automatic"') + $(switch ($Kind) {
+                    'python' { "exec '$realPython' `"`$@`"" }
+                    'launcher' { '[ "$1" = -3 ] || exit 2', 'shift', "exec '$realPython' `"`$@`"" }
+                    'stub' { 'echo fake noise', 'echo fake noise >&2', 'exit 49' }
+                })
+            Write-Fixture (Join-Path $Directory $Name) (($lines -join "`n") + "`n")
+            & $chmod 700 (Join-Path $Directory $Name)
+        }
+    }
+    function New-PythonCase {
+        $case = New-Case
+        $case | Add-Member -NotePropertyName Bin -NotePropertyValue (Join-Path $case.Root 'bin')
+        [void][IO.Directory]::CreateDirectory($case.Bin)
+        # The off-Windows download helper uses mkdir to protect its staging directory.
+        if (-not $IsWindows) { Copy-Item -LiteralPath $mkdir -Destination $case.Bin }
+        return $case
+    }
+    # One line per call, without the spacing cmd.exe leaves around %*.
+    function Get-PythonCalls($Case) {
+        @([IO.File]::ReadAllLines("$($Case.Events).python") | ForEach-Object { ($_ -replace '\s+', ' ').Trim() })
+    }
+    # Python's install manager installs a missing runtime when launched unless
+    # this setting is off: each of the Probes calls saw it off, and the
+    # installer saw the caller's value again.
+    function Assert-AutomaticInstall($Case, [int]$Probes, [string]$Original) {
+        $seen = @([IO.File]::ReadAllLines("$($Case.Events).automatic") | Select-Object -First $Probes)
+        Assert-True (($seen -join '') -ceq ('[false]' * $Probes)) "the probes saw $($seen -join '')"
+        $after = [IO.File]::ReadAllText("$($Case.Events).mplplots-automatic")
+        Assert-True ($after -ceq $Original) "the installer saw '$after', not '$Original'"
+    }
+    function Assert-MplplotsInstalled($Case, $Run) {
+        Assert-True ($Run.Code -eq 0 -and (Get-Events $Case) -ceq 'mplplots-install [--client all]') "exit $($Run.Code): $($Run.Text)"
+        Assert-True (-not $Run.Text.Contains('fake noise')) "a skipped candidate was not quiet: $($Run.Text)"
+        foreach ($client in '.codex', '.claude') {
+            Assert-True (Test-Path -LiteralPath (Join-Path $Case.Home "$client/skills/mplplots/SKILL.md") -PathType Leaf) "no mplplots skill in $client"
+        }
+    }
+    Test-Case 'an unavailable Python is named and no Python installer runs' {
+        $case = New-PythonCase
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $case.Bin }
         Assert-True ($run.Code -eq 1 -and $run.Text.Contains('Python 3.11 or newer') -and (Get-Events $case) -ceq '') $run.Text
+        # The same with only failing candidates, the launcher included.
+        foreach ($name in 'python', 'python3', 'py') { Add-FakeCommand $case.Bin $name 'stub' }
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $case.Bin }
+        $errors = @($run.Text -split "`r?`n" | Where-Object { $_.Contains('Python 3.11 or newer') })
+        Assert-True ($run.Code -eq 1 -and $errors.Count -eq 1 -and $errors[0].Contains('py launcher') -and (Get-Events $case) -ceq '') $run.Text
+        Assert-True (-not $run.Text.Contains('fake noise')) "a failing candidate was not quiet: $($run.Text)"
+        $calls = Get-PythonCalls $case
+        Assert-True ($calls.Count -eq 3 -and $calls[2].StartsWith('py -3 -I -B -c ')) "calls: $($calls -join '; ')"
+    }
+    Test-Case 'the py launcher alone runs the Python installer as py -3' {
+        $case = New-PythonCase
+        Add-FakeCommand $case.Bin 'py' 'launcher'
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $case.Bin }
+        Assert-MplplotsInstalled $case $run
+        Assert-True ([IO.File]::ReadAllText("$($case.Events).mplplots-cwd") -eq $pshomeCwd[1]) 'Python ran outside PSHOME'
+        $calls = Get-PythonCalls $case
+        Assert-True ($calls.Count -eq 2 -and $calls[0].StartsWith('py -3 -I -B -c ') -and
+            $calls[1] -cmatch '^py -3 -I -B .*install_skill\.py"? --client all$') "calls: $($calls -join '; ')"
+        Assert-AutomaticInstall $case 1 'unset'
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $case.Bin; FAKE_MPLPLOTS_STATUS = '3' }
+        Assert-True ($run.Code -eq 1 -and $run.Text.Contains('mplplots: stopped for a person (exit 3)')) $run.Text
+    }
+    Test-Case 'a Python candidate that fails is skipped for a later one, and PATH comes before the py launcher' {
+        $case = New-PythonCase
+        $first = Join-Path $case.Root 'first'
+        Add-FakeCommand $first 'python' 'stub'
+        # Off Windows python3 comes first, and here it cannot even start. On
+        # Windows PowerShell retries such a file through the desktop shell,
+        # which may open a dialog, so there python3 is another stub.
+        Add-FakeCommand $first 'python3' 'stub'
+        if (-not $IsWindows) { [IO.File]::WriteAllText((Join-Path $first 'python3'), 'not a program') }
+        Add-FakeCommand $case.Bin 'python' 'python'
+        Add-FakeCommand $case.Bin 'py' 'launcher'
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $first + [IO.Path]::PathSeparator + $case.Bin
+            PYTHON_MANAGER_AUTOMATIC_INSTALL = 'true' }
+        Assert-MplplotsInstalled $case $run
+        Assert-AutomaticInstall $case 2 'true'
+        $calls = Get-PythonCalls $case
+        Assert-True ($calls.Count -eq 3 -and -not @($calls | Where-Object { -not $_.StartsWith('python -I -B ') }).Count) "calls: $($calls -join '; ')"
+    }
+    Test-Case 'a working Python in the Microsoft Store alias directory is accepted' {
+        $case = New-PythonCase
+        $aliases = Join-Path $case.Root 'Microsoft/WindowsApps'
+        Add-FakeCommand $aliases 'python' 'python'
+        $run = Invoke-Hook $case @('-Now', 'mplplots') @{ PATH = $aliases + [IO.Path]::PathSeparator + $case.Bin }
+        Assert-MplplotsInstalled $case $run
     }
     Test-Case 'the Unix tools are not available on native Windows' {
         $case = New-Case

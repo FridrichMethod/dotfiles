@@ -570,7 +570,11 @@ access list that grants only this account and inherits nothing) and one that
 cannot be made runs nothing; every
 installer, a download or an installed script, runs in `$PSHOME`, out of the
 caller's working directory and the download's; and a fixture-only row keeps
-the `windows-update` field covered.
+the `windows-update` field covered. With only fake commands on PATH, the search
+for the mplplots installer's Python accepts the `py` launcher alone and an
+interpreter in a `WindowsApps` directory, skips candidates that fail, keeps
+Python's install manager from installing a runtime and names the missing Python.
+A candidate that cannot start at all is covered off Windows only.
 
 Run either entrypoint from any working directory. To check prerequisites only:
 

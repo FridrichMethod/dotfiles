@@ -231,6 +231,12 @@ without `-Now` prints
 `dotfiles: usage: dotfiles.ps1 payloads sync [ITEM...]` on stderr and
 exits 2, under maintenance too.
 
+A `.py` installer (mplplots) runs with the first `python` or `python3` on PATH
+that is 3.11 or newer, including one from the Microsoft Store, else with
+`py -3`. Candidates that fail this check, such as a Store alias without Python
+behind it, are skipped. If none passes, the item fails with one line that
+names Python 3.11 or newer.
+
 Run it and the functions below from an ordinary PowerShell: an installer run
 elevated would leave its git clone owned by Administrators, which Git then
 refuses to update from an ordinary shell. From an elevated session they run
@@ -373,10 +379,12 @@ continues to select awesome-skills alone.
 
 Dotfiles downloads the [upstream installer](https://github.com/FridrichMethod/mplplots#agent-skill)
 from `main` and runs `install_skill.py --client all` with isolated Python 3.11
-or newer. The installer resolves `main` with Git once, then downloads both
-documents at that commit. Each personal directory, `~/.codex/skills/mplplots/`
-and `~/.claude/skills/mplplots/`, holds `SKILL.md`, `references/style-guide.md`
-and a `.mplplots.json` receipt as regular files. No local checkout is needed.
+or newer: `python3` on Unix, and `python`, `python3` or the `py` launcher on
+[native Windows](#native-windows). The installer resolves `main` with Git once,
+then downloads both documents at that commit. Each personal directory,
+`~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/`, holds `SKILL.md`,
+`references/style-guide.md` and a `.mplplots.json` receipt as regular files.
+No local checkout is needed.
 Install the Python package in the project that draws the figures.
 
 The offline doctor checks both directories and all six files. A sync repairs

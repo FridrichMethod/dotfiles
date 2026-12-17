@@ -85,17 +85,28 @@ $PayloadFailed = & { try {
     }
 
     function Get-PayloadPython {
-        # Skip Store aliases and keep looking if an older Python comes first.
-        $names = if ($IsWindows) { 'python.exe', 'python3.exe' } else { 'python3', 'python' }
-        foreach ($app in (Get-Command -Name $names -CommandType Application -All -ErrorAction Ignore)) {
-            if ($app.Source -match '[/\\]Microsoft[/\\]WindowsApps[/\\]') { continue }
-            try {
-                & $app.Source -I -B -c 'import sys; sys.exit(sys.version_info < (3, 11))' *> $null
-                if ($?) { return $app.Source }
+        # The first Python 3.11 or newer on PATH, else the py launcher's, as a
+        # Command and the Arguments that select it. The probe skips whatever
+        # fails, such as an old Python or a Microsoft Store alias stub.
+        $names = if ($IsWindows) { 'python', 'python3', 'py' } else { 'python3', 'python', 'py' }
+        # Python's install manager, behind any of these names, would install a
+        # runtime when it has none: a probe must not.
+        $automatic = $env:PYTHON_MANAGER_AUTOMATIC_INSTALL
+        try {
+            $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = 'false'
+            foreach ($name in $names) {
+                $select = @(if ($name -ceq 'py') { '-3' })
+                foreach ($app in (Get-Command -Name $name -CommandType Application -All -ErrorAction Ignore)) {
+                    try {
+                        & $app.Source @select -I -B -c 'import sys; sys.exit(sys.version_info < (3, 11))' *> $null
+                        if ($?) { return [pscustomobject]@{ Command = $app.Source; Arguments = $select } }
+                    }
+                    catch { continue }
+                }
             }
-            catch { continue }
         }
-        throw 'Python 3.11 or newer (python or python3) is required on PATH'
+        finally { $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = $automatic } # $null unsets it.
+        throw 'Python 3.11 or newer (python, python3 or the py launcher) is required on PATH'
     }
 
     $script:PayloadOffline = $false
@@ -173,7 +184,8 @@ $PayloadFailed = & { try {
             $pushed = $true
             if ($file -like '*.py') {
                 $python = Get-PayloadPython
-                & $python -I -B $file @rest 2>&1 | ForEach-Object { Write-Host "$_" }
+                $select = $python.Arguments
+                & $python.Command @select -I -B $file @rest 2>&1 | ForEach-Object { Write-Host "$_" }
             }
             else {
                 & $pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file @rest 2>&1 | ForEach-Object { Write-Host "$_" }
