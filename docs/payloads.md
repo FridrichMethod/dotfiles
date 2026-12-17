@@ -15,7 +15,7 @@ Each repository's README documents what it installs and the state it keeps.
 | Item | Repository | Unix | Native Windows |
 | --- | --- | --- | --- |
 | `kit` | [coding-agent-kit](https://github.com/FridrichMethod/coding-agent-kit) | A managed install from `main` with `codex-as` and `claude-as` in `~/.local/bin`, their Bash completions in bash-completion's user directory and their zsh completions in `~/.local/share/zsh/site-functions`, and four helpers in `~/.claude/coding-agent-kit/` | skipped |
-| `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | `~/.pymolrc` and `~/.pymolrc.py` | the same two files in `$HOME` |
+| `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | `~/.pymolrc`, `~/.pymolrc.py` and the `pymol-figures` skill in `~/.codex/skills/pymol-figures/` and `~/.claude/skills/pymol-figures/` | the same files in `$HOME` |
 | `skills` | [awesome-skills](https://github.com/FridrichMethod/awesome-skills) | Skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
 | `shk` | [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) | [Shared CLI and both site skills](#sherlock-kit) for workstations, Sherlock and Marlowe | skipped |
 | `mplplots` | [mplplots](https://github.com/FridrichMethod/mplplots) | [Publication figure skill](#mplplots) in `~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/` | the same two directories in `$HOME` |
@@ -43,7 +43,7 @@ rejects duplicate rows and unknown fields.
 | `unix-probe`, `windows-probe` | succeeds once the item is installed; until then the backend runs its install command, after that its update command |
 | `unix-install`, `windows-install` | First install. Windows skips items without a `windows-install` row (`kit` and `shk`) and reports an explicit request for either with exit 0. |
 | `unix-update`, `windows-update` | Optional update command. All items reuse the install command for updates. |
-| `person-status` | A stop that needs a person. Exit 3 covers local PyMOL rc edits, a conflicting sherlock-kit or mplplots destination, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
+| `person-status` | A stop that needs a person. Exit 3 covers local edits to the PyMOL rc or skill files, a conflicting sherlock-kit or mplplots destination, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
 
 The Unix backend evaluates `unix-*` entries in POSIX `sh`. The Windows
 backend evaluates `windows-*` entries in PowerShell 7. Each backend provides
@@ -117,7 +117,9 @@ tip under its own lock and switches the managed `current` link. A failed
 download fails the update and leaves the installed kit alone. Dotfiles never
 falls back to a tag or to an installed copy of the script.
 
-PyMOLScripts and awesome-skills use their `main` installers. The
+PyMOLScripts and awesome-skills use their `main` installers. PyMOLScripts'
+gets `--client all` (`-Client all` on Windows), which adds the
+`pymol-figures` skill for Codex and Claude Code to the two rc files. The
 [installer overrides](#knobs) still reach each repository's installer.
 
 ### Skills
@@ -193,14 +195,16 @@ own checkout frontend, with its path quoted:
 It exits 1 when an item failed, and 0 otherwise. A failed item is retried
 only by a person's next run.
 
-PyMOLScripts exits 3 when `~/.pymolrc` or `~/.pymolrc.py` was edited locally
-since it last installed them: it writes nothing and its message names the
-file, how to see the edit and the command that overrides it. A local edit
-therefore stops every `pymol` run the same way until the edit is committed
-upstream, reverted, moved to `~/.pymolrc.local.pml` (which PyMOL runs after
-both files and the installer never touches), or forced with that command (its
+PyMOLScripts exits 3 when an rc or skill file was edited locally since it last
+installed it: it writes nothing and its message names the file, how to see the
+edit and the command that overrides it. A local edit therefore stops every
+`pymol` run the same way until the edit is committed upstream, reverted, moved
+(from an rc file) to `~/.pymolrc.local.pml` (which PyMOL runs after both rc
+files and the installer never touches), or forced with that command (its
 `--force`, `-Force` on Windows, which keeps the edited file as
-`NAME.local-<timestamp>`).
+`NAME.local-<timestamp>`). It also exits 3, and writes nothing, when a symlink
+or something other than a directory is on the way to a skill file; forcing
+does not override that.
 
 The internal backend requires `--now` first; without it, it prints
 `dotfiles: usage: dotfiles payloads sync [ITEM...]` on stderr and exits 2
@@ -291,7 +295,7 @@ and ownership manifests (`claude.json`, `codex.json`) and its lock in
 `~/.local/share/awesome-skills/` (Windows both in
 `%LOCALAPPDATA%\awesome-skills\`). The `skills` probe passes on a manifest or
 the library clone, as awesome-skills documents an install.
-PyMOLScripts keeps a copy of the rc files it last installed, which tells a
+PyMOLScripts keeps a record of the files it last installed, which tells a
 local edit from an older upstream version (in
 `${XDG_STATE_HOME:-~/.local/state}/pymolscripts/`, Windows
 `%LOCALAPPDATA%\pymolscripts\`; its README has the details), and takes no
@@ -301,7 +305,8 @@ lock: concurrent runs converge.
 
 - The doctor's `payloads` row (tier `ai`, step
   [H7-payloads](bootstrap.md#h7-payloads-payload-repos)) runs each selected
-  item's probe and, once the kit's passes, checks that the three Claude helpers are
+  item's probe (for `pymol` and `mplplots`, the skill files in both personal
+  directories, which must not be links) and, once the kit's passes, checks that the three Claude helpers are
   in `~/.claude/coding-agent-kit/`; `.\dotfiles.ps1 doctor` checks only the items with
   a `windows-install` row, skipping `kit` and `shk`, and names an
   item the file does not know. Missing items end with public payload advice.
@@ -498,6 +503,7 @@ readlink ~/.local/bin/codex-as                  # a path in the kit's managed ro
 codex-as --version                              # coding-agent-kit X.Y.Z (managed main-<full-commit-id>, channel main)
 shk --version                                   # sherlock-kit with its Git commit
 ls -l ~/.pymolrc ~/.pymolrc.py                  # regular files
+ls -la ~/.codex/skills/pymol-figures ~/.claude/skills/pymol-figures
 ls -la ~/.codex/skills/mplplots ~/.claude/skills/mplplots
 ```
 

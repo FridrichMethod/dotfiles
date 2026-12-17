@@ -75,7 +75,7 @@ try {
     # (EVENTS.NAME-cwd). The skills fake also leaves the installed update
     # script of the fixture's windows-update row.
     Write-Fixture (Join-Path $remote 'PyMOLScripts/main/install.ps1') @'
-Add-Content -LiteralPath $env:PAYLOAD_EVENTS -Value "pymol-install [$args]"
+Add-Content -LiteralPath $env:PAYLOAD_EVENTS -Value "pymol-install [$($args -join '] [')]"
 $here = Split-Path -Parent $PSCommandPath
 $mode = if (-not $IsWindows) { "$(& ls -ld $here)".Substring(0, 10) }
 else {
@@ -87,7 +87,12 @@ else {
 $parent = if (Test-Path -LiteralPath /proc/self/cwd) { [IO.FileInfo]::new("/proc/$((Get-Process -Id $PID).Parent.Id)/cwd").LinkTarget } else { '-' }
 [IO.File]::WriteAllLines("$env:PAYLOAD_EVENTS.pymol-cwd", [string[]]@((Get-Location).ProviderPath, [Environment]::CurrentDirectory, $parent))
 if ($env:FAKE_PYMOL_STATUS -and $env:FAKE_PYMOL_STATUS -ne '0') { exit ([int]$env:FAKE_PYMOL_STATUS) }
-foreach ($name in '.pymolrc', '.pymolrc.py') { [IO.File]::WriteAllText((Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME $name), '') }
+foreach ($name in '.pymolrc', '.pymolrc.py', '.codex/skills/pymol-figures/SKILL.md',
+    '.codex/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
+    $file = Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME $name
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+    [IO.File]::WriteAllText($file, '')
+}
 '@
     Write-Fixture (Join-Path $remote 'awesome-skills/main/install.ps1') @'
 Add-Content -LiteralPath $env:PAYLOAD_EVENTS -Value "skills-install [$($args -join '] [')]"
@@ -183,7 +188,10 @@ for client in (".codex", ".claude"):
     }
     # The default items are those with a windows-install row, in config order.
     $skillsEvent = 'skills-install [--non-interactive] [--profile] [workstation]'
-    $installAll = "pymol-install []`n$skillsEvent`nmplplots-install [--client all]"
+    # The fake logs each argument in its own brackets: -Client and its value
+    # reach install.ps1 as two, not bound or dropped on the way.
+    $pymolEvent = 'pymol-install [-Client] [all]'
+    $installAll = "$pymolEvent`n$skillsEvent`nmplplots-install [--client all]"
 
     Test-Case '-Now installs in config order and reapplies Workstation on update' {
         $case = New-Case
@@ -196,10 +204,23 @@ for client in (".codex", ".claude"):
         Assert-True (-not $run.Text.Contains('kit')) "the default items named the kit: $($run.Text)"
         Clear-Events $case
         $run = Invoke-Hook $case @('-Now', 'skills', 'pymol')
-        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq "$skillsEvent`npymol-install []") "update: $(Get-Events $case); output: $($run.Text)"
+        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq "$skillsEvent`n$pymolEvent") "update: $(Get-Events $case); output: $($run.Text)"
         Assert-True ($run.Text.Contains('[dotfiles] [ok] skills: update done')) $run.Text
         Assert-True (-not @(Get-ChildItem -LiteralPath (Join-Path $case.Root 'tmp') -Filter 'dotfiles-payload-*').Count) 'a download was left behind'
         Assert-NoState $case 'a -Now run'
+    }
+    Test-Case 'pymol installs again when any of its rc or skill files is missing' {
+        $case = New-Case
+        $run = Invoke-Hook $case @('-Now', 'pymol')
+        Assert-True ($run.Code -eq 0 -and $run.Text.Contains('pymol: install done')) $run.Text
+        $run = Invoke-Hook $case @('-Now', 'pymol')
+        Assert-True ($run.Code -eq 0 -and $run.Text.Contains('pymol: update done')) $run.Text
+        foreach ($name in '.pymolrc.py', '.codex/skills/pymol-figures/SKILL.md',
+            '.codex/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
+            [IO.File]::Delete((Join-Path $case.Home $name))
+            $run = Invoke-Hook $case @('-Now', 'pymol')
+            Assert-True ($run.Code -eq 0 -and $run.Text.Contains('pymol: install done')) "without $($name): $($run.Text)"
+        }
     }
     Test-Case 'mplplots updates both skill copies and propagates Python installer exits' {
         $case = New-Case
@@ -336,7 +357,7 @@ for client in (".codex", ".claude"):
         Assert-True ($run.Text.Contains('[dotfiles] [info] shk: not available on native Windows')) $run.Text
         Assert-True ((Get-Events $case) -ceq '') "events: $(Get-Events $case)"
         $run = Invoke-Hook $case @('-Now', 'kit', 'pymol')
-        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq 'pymol-install []') "events: $(Get-Events $case); output: $($run.Text)"
+        Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq $pymolEvent) "events: $(Get-Events $case); output: $($run.Text)"
     }
     # Where sync-payloads refuses (here: a home without a chezmoi config), the
     # retry line uses this checkout's public frontend.
@@ -362,7 +383,7 @@ for client in (".codex", ".claude"):
         Assert-True ($run.Code -eq 1 -and (Test-Rerun $run.Text 'skills: stopped for a person (exit 3): do what its message says, then run ' 'skills')) $run.Text
         $run = Invoke-Hook $case @('-Now', 'pymol') @{ FAKE_PYMOL_STATUS = '4' }
         Assert-True ($run.Code -eq 1 -and (Test-Rerun $run.Text 'pymol: install failed (exit 4); retry with: ' 'pymol')) $run.Text
-        # PyMOLScripts' 3: a locally edited rc file it leaves alone.
+        # PyMOLScripts' 3: a locally edited file it leaves alone.
         $run = Invoke-Hook $case @('-Now', 'pymol') @{ FAKE_PYMOL_STATUS = '3' }
         Assert-True ($run.Code -eq 1 -and (Test-Rerun $run.Text 'pymol: stopped for a person (exit 3): do what its message says, then run ' 'pymol')) $run.Text
     }

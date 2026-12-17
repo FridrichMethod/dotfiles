@@ -209,6 +209,9 @@ function Set-FixtureHealthy {
         # installers leave them (config/payloads.tsv; not the kit).
         (Join-Path $Fixture.Home '.pymolrc') = ''
         (Join-Path $Fixture.Home '.pymolrc.py') = ''
+        (Join-Path $Fixture.Home '.codex/skills/pymol-figures/SKILL.md') = 'fixture'
+        (Join-Path $Fixture.Home '.codex/skills/pymol-figures/agents/openai.yaml') = 'fixture'
+        (Join-Path $Fixture.Home '.claude/skills/pymol-figures/SKILL.md') = 'fixture'
         (Join-Path $Fixture.LocalAppData 'awesome-skills/claude.json') = '{}'
         (Join-Path $Fixture.Home 'miniconda3/Scripts/conda.exe') = ''
     }
@@ -938,6 +941,14 @@ exit 0
         [IO.File]::WriteAllText($pymolPy, '')
         $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true }
         Assert-True ($run.Lines -contains "ok`tpayloads`tai`tinstalled: pymol, skills, mplplots`t-") "default payloads row: $($run.Stdout)"
+        # The rc files alone are not the pymol item.
+        foreach ($file in '.codex/skills/pymol-figures/SKILL.md', '.codex/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
+            $path = Join-Path $fixture.Home $file
+            [IO.File]::Delete($path)
+            $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true }
+            Assert-True ($run.Lines -contains "warn`tpayloads`tai`t$short`tdocs/bootstrap.md H7-payloads") "without $($file): $($run.Stdout)"
+            [IO.File]::WriteAllText($path, 'fixture')
+        }
         [IO.File]::Delete((Join-Path $fixture.Home '.claude/skills/mplplots/references/style-guide.md'))
         $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true } @{ DOTFILES_PAYLOAD_ITEMS = 'mplplots' }
         Assert-True ($run.Lines -contains "warn`tpayloads`tai`tnot installed: mplplots: run sync-payloads ITEM`tdocs/bootstrap.md H7-payloads") "partial skill: $($run.Stdout)"

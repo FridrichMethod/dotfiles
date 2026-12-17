@@ -528,7 +528,9 @@ default items in config order with stdin closed. Both payload suites check
 the exact [Workstation arguments](payloads.md#skills) received by the fake
 skills installer on the first run and on update. The `dotfiles sync mplplots`
 case checks isolated Python execution, both personal skill directories and
-the handling of missing documents and local conflicts. The `dotfiles sync shk`
+the handling of missing documents and local conflicts. The `dotfiles sync pymol`
+case checks that any missing rc or skill file installs again, and both suites
+check the client arguments its fake installer receives. The `dotfiles sync shk`
 case checks selection, recreation of missing CLI and personal skill links and
 repair of a launcher whose interpreter is gone, using a fake installer. A
 second run picks up a changed kit bootstrap from `main` and passes

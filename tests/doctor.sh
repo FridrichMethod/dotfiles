@@ -235,9 +235,9 @@ for name in .zshrc .profile .gitconfig; do
     printf '# fixture %s\n' "$name" >"$TEST_HOME/$name"
 done
 # The payload repos as their installers leave them (config/payloads.tsv
-# probes): the kit's managed root and Claude helpers, PyMOL's rc files and
-# the skills data directory, the shk launcher, which the doctor may only ask
-# for its version, and the personal skills.
+# probes): the kit's managed root and Claude helpers, PyMOL's rc files, the
+# skills data directory, the shk launcher, which the doctor may only ask for
+# its version, and the personal skills.
 mkdir -p "$TEST_HOME/.local/share/coding-agent-kit/current" "$TEST_HOME/.claude/coding-agent-kit" \
     "$TEST_HOME/.local/share/awesome-skills"
 printf '#!/bin/sh\n' >"$TEST_HOME/.local/share/coding-agent-kit/current/install.sh"
@@ -262,7 +262,11 @@ for client in .codex .claude; do
     printf 'fixture\n' >"$skill_dir/SKILL.md"
     printf 'guide\n' >"$skill_dir/references/style-guide.md"
     printf '{}\n' >"$skill_dir/.mplplots.json"
+    mkdir -p "$TEST_HOME/$client/skills/pymol-figures"
+    printf 'fixture\n' >"$TEST_HOME/$client/skills/pymol-figures/SKILL.md"
 done
+mkdir "$TEST_HOME/.codex/skills/pymol-figures/agents"
+printf 'fixture\n' >"$TEST_HOME/.codex/skills/pymol-figures/agents/openai.yaml"
 for helper in statusline notify check-git-hooks; do
     printf '// fixture\n' >"$TEST_HOME/.claude/coding-agent-kit/$helper.cjs"
 done
@@ -893,6 +897,23 @@ assert_row payloads warn '' 'docs/bootstrap.md H7-payloads'
 [ "$(tsv_field payloads 4)" = "not installed: pymol: $SYNC_ADVICE" ] || case_fail "payloads detail [$(tsv_field payloads 4)]"
 mv "$TEST_TMP/notify.hidden" "$TEST_HOME/.claude/coding-agent-kit/notify.cjs"
 printf '# fixture\n' >"$TEST_HOME/.pymolrc.py"
+# The rc files alone are not the pymol item: each file of its figure skill
+# must be there, and no directory on its path may be a link, which the
+# installer refuses. A file goes missing here, a directory becomes a link.
+skill_dir=$TEST_HOME/.codex/skills/pymol-figures
+for entry in "$skill_dir/SKILL.md" "$skill_dir/agents/openai.yaml" "$TEST_HOME/.claude/skills/pymol-figures/SKILL.md" \
+    "$skill_dir/agents" "$skill_dir" "$TEST_HOME/.codex/skills" "$TEST_HOME/.codex" \
+    "$TEST_HOME/.claude/skills/pymol-figures" "$TEST_HOME/.claude/skills" "$TEST_HOME/.claude"; do
+    mv "$entry" "$TEST_TMP/pymol-item"
+    [ ! -d "$TEST_TMP/pymol-item" ] || ln -s "$TEST_TMP/pymol-item" "$entry"
+    run_doctor "payloads-pymol-${entry##*/}" DOTFILES_PAYLOAD_ITEMS=pymol -- --host lab-ubuntu --tsv
+    assert_rc 0
+    assert_row payloads warn "not installed: pymol: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+    rm -f "$entry"
+    mv "$TEST_TMP/pymol-item" "$entry"
+done
+run_doctor payloads-pymol DOTFILES_PAYLOAD_ITEMS=pymol -- --host lab-ubuntu --tsv
+assert_row payloads ok 'installed: pymol' -
 mv "$FIXTURE/config/payloads.tsv" "$TEST_TMP/payloads.hidden"
 run_doctor payloads-no-config -- --host lab-ubuntu --tsv
 assert_rc 0

@@ -14,13 +14,16 @@
 #   windows-update   their install command for updates by default.
 #   person-status    an exit status with which the repo stops for a person,
 #                    which the hook and the doctor word as such; its message
-#                    names what to do (3 for a PyMOL rc edit, an interrupted
-#                    skills update or a conflicting shk or mplplots install)
+#                    names what to do (3 for an edited PyMOL rc or skill
+#                    file, an interrupted skills update or a conflicting
+#                    shk or mplplots install)
 # The probes test each documented installation. Check the account kit's
-# managed root (current/install.sh), PyMOL's two rc files, awesome-skills'
-# ownership manifests or library clone, shk with both skills per agent and
-# the managed mplplots files in both personal skill directories. The shk
-# launcher names one Python by path, so its probe also runs shk --version.
+# managed root (current/install.sh), PyMOL's two rc files and its figure
+# skill, awesome-skills' ownership manifests or library clone, shk with both
+# skills per agent and the managed mplplots files. The PyMOL and mplplots
+# installers refuse a linked skill directory, and so do their probes. The
+# shk launcher names one Python by path, so its probe also runs
+# shk --version.
 # The doctor runs the probes too: they must stay offline and write nothing.
 # Unix values are POSIX sh and Windows values PowerShell 7. The hook
 # evaluates them with these download helpers:
@@ -35,10 +38,10 @@
 kit	unix-probe	test -f "${XDG_DATA_HOME:-$HOME/.local/share}/coding-agent-kit/current/install.sh"
 kit	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/coding-agent-kit/main/install.sh --managed --channel main
 pymol	person-status	3
-pymol	unix-probe	test -f "$HOME/.pymolrc" && test -f "$HOME/.pymolrc.py"
-pymol	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.sh
-pymol	windows-probe	(Test-Path -LiteralPath (Join-Path $HOME '.pymolrc') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $HOME '.pymolrc.py') -PathType Leaf)
-pymol	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.ps1'
+pymol	unix-probe	(for dir in .codex .codex/skills .codex/skills/pymol-figures .codex/skills/pymol-figures/agents .claude .claude/skills .claude/skills/pymol-figures; do test ! -L "$HOME/$dir" || exit 1; done; for file in .pymolrc .pymolrc.py .codex/skills/pymol-figures/SKILL.md .codex/skills/pymol-figures/agents/openai.yaml .claude/skills/pymol-figures/SKILL.md; do test -f "$HOME/$file" || exit 1; done)
+pymol	unix-install	payload_script sh https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.sh --client all
+pymol	windows-probe	foreach ($dir in '.codex', '.codex/skills', '.codex/skills/pymol-figures', '.codex/skills/pymol-figures/agents', '.claude', '.claude/skills', '.claude/skills/pymol-figures') { if ((Get-Item -LiteralPath (Join-Path $HOME $dir) -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false } }; foreach ($file in '.pymolrc', '.pymolrc.py', '.codex/skills/pymol-figures/SKILL.md', '.codex/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') { if (-not (Test-Path -LiteralPath (Join-Path $HOME $file) -PathType Leaf)) { return $false } }; return $true
+pymol	windows-install	Invoke-DotfilesPayloadScript 'https://raw.githubusercontent.com/FridrichMethod/PyMOLScripts/main/install.ps1' -Client all
 skills	person-status	3
 skills	unix-probe	test -f "$HOME/.local/share/awesome-skills/claude.json" || test -f "$HOME/.local/share/awesome-skills/codex.json" || test -d "${XDG_DATA_HOME:-$HOME/.local/share}/awesome-skills/library"
 skills	unix-install	payload_script bash https://raw.githubusercontent.com/FridrichMethod/awesome-skills/main/install.sh --non-interactive --profile workstation

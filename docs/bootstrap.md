@@ -2030,7 +2030,8 @@ interactive `claude` or `codex`.
 
 ### H7-payloads: Payload repos
 
-Every host gets PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py`), awesome-skills
+Every host gets PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py` and the
+`pymol-figures` skill for both agents), awesome-skills
 (`~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills/awesome-skills`) and
 the [mplplots figure skill](payloads.md#mplplots) for both agents.
 Unix hosts also get coding-agent-kit (account launchers and Claude helpers)

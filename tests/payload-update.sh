@@ -122,6 +122,10 @@ fi
 [ "${FAKE_PYMOL_STATUS:-0}" = 0 ] || exit "$FAKE_PYMOL_STATUS"
 : >"$HOME/.pymolrc"
 : >"$HOME/.pymolrc.py"
+mkdir -p "$HOME/.codex/skills/pymol-figures/agents" "$HOME/.claude/skills/pymol-figures"
+: >"$HOME/.codex/skills/pymol-figures/SKILL.md"
+: >"$HOME/.codex/skills/pymol-figures/agents/openai.yaml"
+: >"$HOME/.claude/skills/pymol-figures/SKILL.md"
 SH
 cat >"$REMOTE/awesome-skills/main/install.sh" <<'SH'
 #!/bin/bash
@@ -264,7 +268,7 @@ new_home
 now
 [[ "$STATUS" == 0 ]] || fail '--now failed'
 expect_events "kit-install [--managed --channel main] stdin=[]
-pymol-install []
+pymol-install [--client all]
 $skills_event
 shk-install [] stdin=[]
 mplplots-install"
@@ -283,7 +287,7 @@ mv "$TEST_TMP/original-kit.sh" "$kit_script"
 [[ "$STATUS" == 0 ]] || fail 'updating through the main bootstrap failed'
 expect_events "kit-install [--managed --channel main] stdin=[]
 new-bootstrap
-pymol-install []
+pymol-install [--client all]
 $skills_event
 shk-install [] stdin=[]
 mplplots-install"
@@ -326,6 +330,20 @@ expect_text "$OUT" 'shk: another run holds its lock'
 FAKE_SHK_STATUS=3 now shk
 [[ "$STATUS" == 1 ]] || fail 'a Sherlock kit conflict succeeded'
 expect_text "$ERR" 'shk: stopped for a person (exit 3)'
+
+# The pymol item is the two rc files and the figure skill of both clients. Any
+# missing file triggers installation again.
+for file in .pymolrc .pymolrc.py .codex/skills/pymol-figures/SKILL.md \
+    .codex/skills/pymol-figures/agents/openai.yaml .claude/skills/pymol-figures/SKILL.md; do
+    rm "$HOME_DIR/$file"
+    : >"$EVENTS"
+    for doing in installing updating; do
+        in_env "$FIXTURE/dotfiles" sync pymol >"$OUT" 2>"$ERR" || fail 'sync pymol failed'
+        expect_line "$OUT" "[dotfiles] [step] pymol: $doing"
+    done
+    expect_events 'pymol-install [--client all]
+pymol-install [--client all]'
+done
 
 # The skill has ordinary copies in both clients. A missing file triggers
 # installation again. Explicit selection must not run the other payloads.
@@ -392,14 +410,14 @@ expect_events ''
 # without a chezmoi config), the retry line is this hook's --now line. Exit 75 (another run holds the repo's
 # lock) is no failure. An exit with the item's person-status row
 # (awesome-skills' 3: an interrupted update it cannot undo alone;
-# PyMOLScripts' 3: a locally edited rc file it will not overwrite) is worded
+# PyMOLScripts' 3: a locally edited file it will not overwrite) is worded
 # as one that waits for a person; the same exit from an item without that
 # row is an ordinary failure.
 new_home
 FAKE_KIT_STATUS=1 now
 [[ "$STATUS" == 1 ]] || fail '--now did not fail for a failed item'
 expect_events "kit-install [--managed --channel main] stdin=[]
-pymol-install []
+pymol-install [--client all]
 $skills_event
 shk-install [] stdin=[]
 mplplots-install"
@@ -593,7 +611,7 @@ in_env bash --noprofile --norc -c 'shopt -s expand_aliases; . "$1"
 sync-skills
 sync-payloads pymol' _ "$REPO_ROOT/home/dot_aliases" >"$OUT" 2>"$ERR" || fail 'the aliases failed'
 expect_events "$skills_event
-pymol-install []"
+pymol-install [--client all]"
 
 # The kit's zsh completions: .zshrc puts their directory on fpath before
 # oh-my-zsh's compinit.

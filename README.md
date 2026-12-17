@@ -426,7 +426,7 @@ update the defaults for this host, or name the items to include.
 | Item | Repository | What it brings |
 | --- | --- | --- |
 | &#x1F6E0;&#xFE0F; `kit` | [coding-agent-kit](https://github.com/FridrichMethod/coding-agent-kit) | Account launchers, completions and Claude helpers (Linux, macOS and WSL) |
-| &#x1F9EC; `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | PyMOL start-up configuration |
+| &#x1F9EC; `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | PyMOL start-up configuration and the `pymol-figures` skill for Codex and Claude Code |
 | &#x1F9E0; `skills` | [awesome-skills](https://github.com/FridrichMethod/awesome-skills) | The Claude Code and Codex skill library |
 | `shk` | [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) | Shared `shk` command and Sherlock and Marlowe skills for both agents on Unix workstations and clusters |
 | `mplplots` | [mplplots](https://github.com/FridrichMethod/mplplots) | [Personal publication figure skill](docs/payloads.md#mplplots) for Codex and Claude Code |
@@ -455,7 +455,8 @@ Windows syncs PyMOLScripts, awesome-skills and mplplots.
 
 `dotfiles sync mplplots` installs ordinary files in `~/.codex/skills/mplplots/` and
 `~/.claude/skills/mplplots/`. The skill works without a source checkout. Install
-the plotting package in each project that uses it.
+the plotting package in each project that uses it. `dotfiles sync pymol` installs
+the `pymol-figures` skill the same way, next to the PyMOL start-up files.
 
 On Unix, including Sherlock and Marlowe, the `shk` item puts the command in
 `~/.local/bin` and both site skills in `~/.codex/skills` and `~/.claude/skills`.
@@ -477,9 +478,9 @@ explicitly.
 
 Exit 75 (another run holds the repository's lock) is no failure. Exit 3 for
 configured person-status items requires following the upstream installer's
-message; locally edited PyMOL rc files are preserved. Exit 3 and other
-failures print a retry line, and the run exits 1. This remains two rolling
-PyMOL rc copies, not a version manager. Downloads are bounded and run from
+message; locally edited PyMOL rc and skill files are preserved. Exit 3 and other
+failures print a retry line, and the run exits 1. The PyMOL files remain
+rolling copies, not a version manager. Downloads are bounded and run from
 fresh private staging directories, never from a pipe. See the
 [payload contract](docs/payloads.md) for bounds, selection, trust and the
 usage error any other call gets.
