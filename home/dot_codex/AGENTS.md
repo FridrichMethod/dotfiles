@@ -20,6 +20,7 @@
 - Make the smallest coherent change using project tools, environments, abstractions, and style. Avoid unrelated cleanup or upgrades.
 - In the user's repositories, edit project rules in `AGENTS.md`. The root `CLAUDE.md` only imports it.
 - Use local `gh` (including `gh api`) for GitHub and `git` for Git operations. For GitHub, never use MCP or app connectors (including SU MCP Gateway) or ask to authorize them. If `gh` is missing or signed out, report it.
+- Write every commit subject as `type(scope): summary`, e.g. `feat(payloads): sync the mplplots skill`. Always include the scope. Use `feat`, `fix`, `refactor`, `docs`, `test`, or `chore` and an imperative summary. Merge commits follow the same format, so pass `-m` instead of accepting Git's default message. A repository's own documented convention takes precedence.
 - Stage by path or hunk. Review the index and commit only task changes. Keep commits atomic. Omit agent attribution and `Co-Authored-By` trailers from commits and PRs.
 
 ## Parallel work and cleanup
