@@ -41,7 +41,7 @@ CUSTOM_PLUGINS = {
     "catppuccin/tmux": ("catppuccin-tmux", "catppuccin.tmux"),
     "laktak/extrakto": ("extrakto", "extrakto.tmux"),
     "tmux-plugins/tmux-yank": ("tmux-yank", "yank.tmux"),
-    "FridrichMethod/tmux-floax": ("tmux-floax", "floax.tmux"),
+    "omerxx/tmux-floax": ("tmux-floax", "floax.tmux"),
     "alexwforsythe/tmux-which-key": ("tmux-which-key", "plugin.sh.tmux"),
     "tmux-plugins/tmux-cpu": ("tmux-cpu", "cpu.tmux"),
     "tmux-plugins/tmux-battery": ("tmux-battery", "battery.tmux"),
@@ -254,7 +254,7 @@ class TmuxConfiguration(unittest.TestCase):
     def test_floor_features_load_unconditionally(self):
         self.source()
         self.assertEqual(self.option("@tpm_plugins").split()[-3:], [
-            "alexwforsythe/tmux-which-key", "catppuccin/tmux", "FridrichMethod/tmux-floax"])
+            "alexwforsythe/tmux-which-key", "catppuccin/tmux", "omerxx/tmux-floax"])
         for name, value in {
             "popup-style": "bg=#1e1e2e,fg=#cdd6f4", "popup-border-style": "fg=#cba6f7",
             "popup-border-lines": "rounded", "menu-style": "bg=#1e1e2e,fg=#cdd6f4",

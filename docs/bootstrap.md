@@ -1678,18 +1678,6 @@ A clone with local changes in the way or a diverged history makes its
 `plugins/example`, which oh-my-zsh ships, lies inside the oh-my-zsh checkout,
 so the loop fast-forwards oh-my-zsh as well.
 
-The FloaX entry and TPM both use the
-[FloaX fork](https://github.com/FridrichMethod/tmux-floax) at the same
-`~/.tmux/plugins/tmux-floax` path. TPM updates an existing clone through
-its own Git remote. If that clone still uses the original HTTPS URL, switch
-just that URL without replacing any files or changing branches.
-
-```sh
-git -C "$HOME/.tmux/plugins/tmux-floax" remote set-url origin \
-    https://github.com/FridrichMethod/tmux-floax.git \
-    '^https://github[.]com/omerxx/tmux-floax[.]git$'
-```
-
 For tmux, run `./dotfiles setup --host H --check --only S3-clones`, then
 `./dotfiles setup --host H --yes --only S3-clones` to install missing plugins.
 Keep `DOTFILES_AUTO_UPDATE=0` exported while provisioning. Once `.tmux.conf`
