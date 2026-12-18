@@ -87,12 +87,13 @@ The updater stops, with a warning and without touching the destination, when:
   that an upstream revision newly introduces, even with a populated state
   database; less-interactive mode refuses that first-target conflict while it
   allows genuinely absent new targets and ordinary known updates.
-- On Unix, logins that start together (terminals and editors reopened after a
-  reboot) update once: the first creates the directory
-  `~/.local/state/chezmoi/dotfiles-update.lock` and removes it when it ends,
-  and the others skip without a message. A lock older than ten minutes counts
-  as abandoned, and the next login replaces it. Windows does not serialize its
-  logins, and manual chezmoi and Git commands do not take the lock.
+- Logins that start together (terminals and editors reopened after a reboot)
+  update once: the first takes `~/.local/state/chezmoi/dotfiles-update.lock`,
+  and the others skip without a message. On Unix the lock is a directory that
+  the login removes when it ends; one older than ten minutes counts as
+  abandoned, and the next login replaces it. On Windows it is an empty file
+  held open exclusively, which stays in place and blocks nobody once its login
+  ends or dies. Manual chezmoi and Git commands do not take the lock.
 - Transport is limited: an SSH connect timeout and an HTTPS low-speed abort
   end normal network failures, and on Windows each chezmoi process, with its
   children, is killed after 60 seconds. An SSH session that stalls after
@@ -375,7 +376,7 @@ then remove the marker. Never delete state to clear a conflict.
 ## Not provided
 
 No scheduler, retries within a session, elevation or payload runs, and no lock
-beyond the one that lets a single login update at a time on Unix.
+beyond the one that lets a single login update at a time.
 The payload repos install only when a person runs `dotfiles payloads sync`
 or `sync-payloads`; the internal command backends are distinct from the stable
 login lifecycle hooks. See

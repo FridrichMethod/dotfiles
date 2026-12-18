@@ -74,6 +74,7 @@ function Invoke-DotfilesChezmoiUpdate {
     param([string]$HomePath = $HOME)
     if ($env:_DOTFILES_CHECKED -or $env:DOTFILES_AUTO_UPDATE -eq '0') { return }
     $chezmoi = $null
+    $lock = $null
     try {
         if (Test-DotfilesMaintenance $HomePath) { return }
         $env:_DOTFILES_CHECKED = '1'
@@ -99,6 +100,19 @@ function Invoke-DotfilesChezmoiUpdate {
             -not (Resolve-DotfilesDirectory $root.Output.Trim()).Equals($paths.Source, [StringComparison]::OrdinalIgnoreCase)) {
             throw 'Git working tree differs from the configured sourceDir.'
         }
+        # Terminal tabs and editors opened together all log in at once, and their
+        # pulls would share FETCH_HEAD, the remote-tracking ref and the index,
+        # failing each other. One login updates and the others leave it to that
+        # one. Windows closes a dead login's handle, so a leftover file never blocks.
+        try {
+            $lock = [IO.File]::Open((Join-Path (Split-Path -Parent $paths.State) 'dotfiles-update.lock'),
+                [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+        }
+        catch [IO.IOException] {
+            # ERROR_SHARING_VIOLATION: another login holds it.
+            if ($_.Exception.GetBaseException().HResult -eq 0x80070020) { return }
+            throw
+        }
         $clean = Invoke-DotfilesUpdateProcess $git.Source @('-C', $paths.Source, 'status', '--porcelain=v1', '--untracked-files=all') $paths
         if ($clean.Code -ne 0 -or $clean.Output) { throw 'Source is not clean.' }
         $arguments = @('--source', $paths.Source, '--working-tree', $paths.Source, '--destination', $paths.Destination,
@@ -117,7 +131,10 @@ function Invoke-DotfilesChezmoiUpdate {
     catch {
         Write-DotfilesUpdateWarning 'Update skipped or failed; review the source, configuration and destination privately.'
     }
-    finally { if ($null -ne $chezmoi) { $chezmoi.Dispose() } }
+    finally {
+        if ($null -ne $lock) { $lock.Dispose() }
+        if ($null -ne $chezmoi) { $chezmoi.Dispose() }
+    }
 }
 
 if ($MyInvocation.InvocationName -ne '.' -and -not [Console]::IsOutputRedirected) {

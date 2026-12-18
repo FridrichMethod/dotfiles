@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from chezmoi_source_support import SourceFixture
@@ -171,12 +172,14 @@ class WindowsUpdateTests(unittest.TestCase):
                         GIT_AUTHOR_NAME="Fixture", GIT_COMMITTER_NAME="Fixture",
                         GIT_AUTHOR_EMAIL="fixture@example.invalid", GIT_COMMITTER_EMAIL="fixture@example.invalid")
 
-    def ps(self, body):
+    def ps_command(self, body):
         script = "$ErrorActionPreference='Stop';Set-Variable HOME -Value " + ps_string(self.home) + " -Force;" + body + ";exit 0"
         encoded = base64.b64encode(script.encode("utf-16le")).decode()
-        return subprocess.run([self.pwsh, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-                              cwd=self.f.root, env=self.env, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=60)
+        return [self.pwsh, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+
+    def ps(self, body):
+        return subprocess.run(self.ps_command(body), cwd=self.f.root, env=self.env,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
 
     def guard(self, body):
         return self.ps(". " + ps_string(ROOT / "lib/chezmoi-guard.ps1") + ";" + body)
@@ -269,9 +272,17 @@ class WindowsUpdateTests(unittest.TestCase):
         self.assertNotIn("S-1-", output)
         self.assertEqual((self.home / ".sample").read_text(), "initial\n")
 
+    def update_body(self, before="", after=""):
+        return (". " + ps_string(ROOT / "scripts/chezmoi-update.ps1") + ";" + before +
+                "Invoke-DotfilesChezmoiUpdate -HomePath " + ps_string(self.home) + ";" + after)
+
     def update(self, before="", after=""):
-        return self.ps(". " + ps_string(ROOT / "scripts/chezmoi-update.ps1") + ";" + before +
-                       "Invoke-DotfilesChezmoiUpdate -HomePath " + ps_string(self.home) + ";" + after)
+        return self.ps(self.update_body(before, after))
+
+    def hold_lock(self, variable):
+        # Throws while any other handle holds the login updaters' lock file.
+        return (variable + "=[IO.File]::Open(" + ps_string(self.f.state.with_name("dotfiles-update.lock")) +
+                ",'OpenOrCreate','ReadWrite','None');")
 
     def paths(self, home=None):
         return self.guard("Get-DotfilesChezmoiPaths -HomePath " + ps_string(home or self.home) +
@@ -428,12 +439,61 @@ class WindowsUpdateTests(unittest.TestCase):
         self.assertTrue((self.repo / "home/dot_missing/settings").is_file())
         self.assertEqual((self.home / ".sample").read_text(), "initial\n")
 
+    def test_simultaneous_logins_converge_without_warnings(self):
+        # Terminal tabs and editors opened together all log in at once, and
+        # unserialized pulls share FETCH_HEAD and the remote-tracking ref. Every
+        # login waits at one gate, so the updates really overlap.
+        self.setup_home()
+        sender = self.f.root / "simultaneous sender"
+        self.git("clone", str(self.remote), str(sender))
+        for sample in ("initial\n", "updated\n"):
+            with self.subTest(sample=sample):
+                if sample != "initial\n":
+                    (sender / "home/dot_sample").write_text(sample)
+                    self.git("commit", "-qam", "update existing target", cwd=sender)
+                    self.git("push", cwd=sender)
+                gate = self.f.root / ("gate " + sample.strip())
+                gate.mkdir()
+                logins = [subprocess.Popen(
+                    self.ps_command(self.update_body(
+                        "[IO.File]::WriteAllText(" + ps_string(gate / f"ready {index}") + ",'');" +
+                        "while(-not[IO.File]::Exists(" + ps_string(gate / "open") + "))" +
+                        "{Start-Sleep -Milliseconds 10};")),
+                    cwd=self.f.root, env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, text=True) for index in range(4)]
+                try:
+                    deadline = time.monotonic() + 60
+                    while len(list(gate.glob("ready *"))) < len(logins) and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                finally:
+                    (gate / "open").touch()
+                    results = [(login, *login.communicate(timeout=90)) for login in logins]
+                for login, stdout, stderr in results:
+                    self.assertEqual(login.returncode, 0, stdout + stderr)
+                    self.assertNotIn("[dotfiles]", stdout + stderr)
+                self.assertEqual((self.home / ".sample").read_text(), sample)
+                self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "HEAD", cwd=sender))
+
+    def test_login_skips_quietly_only_while_another_updates(self):
+        self.setup_home()
+        self.publish_sample("updated\n")
+        result = self.update(self.hold_lock("$held"), "$held.Dispose()")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("[dotfiles]", result.stdout + result.stderr)
+        self.assertEqual((self.home / ".sample").read_text(), "initial\n")
+        # The file a dead login leaves behind is held by nobody. The session
+        # outlives its update, so it must let go for the next login.
+        result = self.update(after=self.hold_lock("$free") + "$free.Dispose()")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("[dotfiles]", result.stdout + result.stderr)
+        self.assertEqual((self.home / ".sample").read_text(), "updated\n")
+
     def test_dirty_tracked_and_untracked_source_prevents_write(self):
         self.setup_home()
         for path in (self.repo / "home/dot_sample", self.repo / "untracked"):
             original = path.read_bytes() if path.exists() else None
             path.write_text("local edit\n")
-            result = self.update()
+            result = self.update(after=self.hold_lock("$free") + "$free.Dispose()")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("[dotfiles]", result.stdout + result.stderr)
             self.assertEqual((self.home / ".sample").read_text(), "initial\n")
