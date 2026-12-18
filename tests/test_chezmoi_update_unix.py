@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 import unittest
 
 from chezmoi_source_support import ROOT, fixture_git_env
@@ -21,6 +22,7 @@ class UpdateFixture(ChezmoiFixture):
         self.config = self.destination / ".config/chezmoi/chezmoi.toml"
         self.cache = self.destination / ".cache/chezmoi"
         self.state = self.destination / ".local/state/chezmoi/chezmoi.boltdb"
+        self.lock = self.state.with_name("dotfiles-update.lock")
         for directory in (self.config.parent, self.cache, self.state.parent):
             directory.mkdir(parents=True, exist_ok=True)
         # The top-level lines chezmoi init writes, which the login updater reads.
@@ -33,7 +35,9 @@ class UpdateFixture(ChezmoiFixture):
         self.bin = self.root / "tools"
         self.bin.mkdir()
         for name, executable in (("chezmoi", self.binary), ("git", shutil.which("git")),
-                                 ("dirname", shutil.which("dirname")), ("false", shutil.which("false"))):
+                                 ("dirname", shutil.which("dirname")), ("false", shutil.which("false")),
+                                 ("find", shutil.which("find")), ("mkdir", shutil.which("mkdir")),
+                                 ("rmdir", shutil.which("rmdir"))):
             if executable is None:
                 raise unittest.SkipTest(f"Unix login-update prerequisite: {name}")
             (self.bin / name).symlink_to(executable)
@@ -214,11 +218,56 @@ class UnixUpdateTests(unittest.TestCase):
             self.assertTrue(f.config.read_text().startswith(f.top))
             self.assertEqual(f.git("stash", "list"), "")
 
+    def test_simultaneous_logins_converge_without_warnings(self):
+        # Terminals and editors reopened after a reboot all log in at once.
+        # Unserialized pulls share FETCH_HEAD and the remote-tracking ref, so
+        # they make each other fail and can leave the home stale.
+        for news in (False, True):
+            with self.subTest(new_commit=news), UpdateFixture() as f:
+                if news:
+                    f.advance()
+                # A session each: interactive Bash must not contend for one terminal.
+                logins = [subprocess.Popen(
+                    ["/bin/bash", "--noprofile", "--norc", "-ic", '. "$1"', "fixture",
+                     str(ROOT / "scripts/chezmoi-update.sh")], cwd=f.root, env=f.env,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, start_new_session=True) for _ in range(5)]
+                for login, (_, stderr) in [(p, p.communicate(timeout=25)) for p in logins]:
+                    self.assertEqual(login.returncode, 0, stderr)
+                    self.assertNotIn("[dotfiles] [warn]", stderr)
+                self.assertEqual((f.destination / ".sample").read_text(), "after\n" if news else "before\n")
+                self.assertEqual(f.git("rev-parse", "HEAD"), f.git("rev-parse", "HEAD", cwd=f.producer))
+                self.assertFalse(f.lock.exists())
+
+    def test_login_skips_quietly_while_another_updates(self):
+        with UpdateFixture() as f:
+            f.advance()
+            f.lock.mkdir()
+            before = f.git("rev-parse", "HEAD")
+            result = f.hook()
+            self.assertEqual(result.returncode, 0)
+            self.assertNotIn("[dotfiles] [warn]", result.stderr)
+            self.assertEqual(f.git("rev-parse", "HEAD"), before)
+            self.assertEqual((f.destination / ".sample").read_text(), "before\n")
+            self.assertTrue(f.lock.is_dir(), "the other login still owns its lock")
+
+    def test_abandoned_lock_expires(self):
+        with UpdateFixture() as f:
+            f.advance()
+            f.lock.mkdir()
+            old = time.time() - 3600
+            os.utime(f.lock, (old, old))
+            result = f.hook()
+            self.assertNotIn("[dotfiles] [warn]", result.stderr)
+            self.assertEqual((f.destination / ".sample").read_text(), "after\n")
+            self.assertFalse(f.lock.exists())
+
     def test_unavailable_remote_warns_without_apply_or_source_changes(self):
         with UpdateFixture() as f:
             f.git("remote", "set-url", "origin", str(f.root / "absent remote"))
             before = f.git("rev-parse", "HEAD")
             self.assert_warning(f.hook())
+            self.assertFalse(f.lock.exists(), "a failed update must release its lock")
             self.assertEqual(f.git("rev-parse", "HEAD"), before)
             self.assertEqual((f.destination / ".sample").read_text(), "before\n")
 

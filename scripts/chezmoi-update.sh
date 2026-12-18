@@ -71,6 +71,19 @@ _dotfiles_chezmoi_update() (
     export GIT_CONFIG_KEY_2=maintenance.auto GIT_CONFIG_VALUE_2=false
     export GIT_CONFIG_KEY_3=gc.auto GIT_CONFIG_VALUE_3=0
     [ "$(git -C "$_df_source" rev-parse --show-toplevel 2>/dev/null)" = "$_df_source" ] || return 1
+    # Terminals and editors reopened together all log in at once, and their pulls
+    # would share FETCH_HEAD, the remote-tracking ref and the index, failing each
+    # other. One login updates and the others leave it to that one. A lock older
+    # than ten minutes was abandoned; a state directory that cannot hold one
+    # leaves the update unserialized.
+    _df_lock=$_df_home/.local/state/chezmoi/dotfiles-update.lock
+    [ -z "$(find "$_df_lock" -prune -mmin +10 2>/dev/null)" ] || rmdir "$_df_lock" 2>/dev/null
+    if mkdir "$_df_lock" 2>/dev/null; then
+        trap 'rmdir "$_df_lock" 2>/dev/null' EXIT
+        trap 'exit 1' HUP INT TERM
+    elif [ -w "$_df_home/.local/state/chezmoi" ]; then
+        return 0
+    fi
     _df_dirty=$(git -C "$_df_source" -c core.fsmonitor=false status --porcelain --untracked-files=all --ignore-submodules=none 2>/dev/null) || return 1
     [ -z "$_df_dirty" ] || return 1
 
