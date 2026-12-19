@@ -323,7 +323,8 @@ command.
 
 ## Staying up to date
 
-Each interactive login checks once per session and calls `chezmoi update` with
+Each interactive login, and each new tmux pane, checks once per session and
+calls `chezmoi update` with
 explicit paths, `--exclude=dirs`, fast-forward-only Git, closed stdin and
 conflict handling. It updates only the checkout that
 `~/.config/chezmoi/chezmoi.toml` names (its `sourceDir`); a home without that

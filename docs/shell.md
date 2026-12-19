@@ -281,6 +281,10 @@ then `./dotfiles setup --host <host> --yes --only S3-clones`, with
 `DOTFILES_AUTO_UPDATE=0` exported. After the dotfiles are applied, reload a running
 server with `tmux source-file ~/.tmux.conf`; new servers load it
 automatically. Plugins live in `~/.tmux/plugins/`, outside this checkout.
+The config removes `_DOTFILES_CHECKED` from the server's environment, so the
+shell of each new pane runs the [login update](updates.md#trigger) once
+instead of inheriting the mark of the shell that started the server. To apply
+just that to a running server, run `tmux set-environment -gu _DOTFILES_CHECKED`.
 Startup, reload and login hooks never install or update them. Without
 TPM, native tmux settings still work. See
 [S3-clones](bootstrap.md#s3-clones-oh-my-zsh-theme-and-plugin-clones) for

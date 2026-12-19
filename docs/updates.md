@@ -14,7 +14,10 @@ maintenance marker that pauses both.
   loaded PSReadLine), so `-File`, `-Command`, `-NonInteractive` and piped input
   never update. The Windows PowerShell 5.1 profile has no update hook.
 - One attempt per session: the updater exports `_DOTFILES_CHECKED`, and a
-  nested shell that inherits it does not try again.
+  nested shell that inherits it does not try again. Each tmux pane is a
+  session of its own: `~/.tmux.conf` removes the variable from the server's
+  environment, where the shell that started the server would otherwise leave
+  it for every pane ([tmux](shell.md#tmux)).
 - `DOTFILES_AUTO_UPDATE=0` disables the hook. No other variable selects a
   host or a checkout.
 - The deployed hook runs the checkout's updater as the checkout holds it
@@ -87,9 +90,10 @@ The updater stops, with a warning and without touching the destination, when:
   that an upstream revision newly introduces, even with a populated state
   database; less-interactive mode refuses that first-target conflict while it
   allows genuinely absent new targets and ordinary known updates.
-- Logins that start together (terminals and editors reopened after a reboot)
-  update once: the first takes `~/.local/state/chezmoi/dotfiles-update.lock`,
-  and the others skip without a message. On Unix the lock is a directory that
+- Logins that start together (terminals, editors and restored tmux panes
+  reopened after a reboot) update once: the first takes
+  `~/.local/state/chezmoi/dotfiles-update.lock`, and the others skip without
+  a message. On Unix the lock is a directory that
   the login removes when it ends; one older than ten minutes counts as
   abandoned, and the next login replaces it. On Windows it is an empty file
   held open exclusively, which stays in place and blocks nobody once its login

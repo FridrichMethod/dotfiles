@@ -365,6 +365,26 @@ class TmuxConfiguration(unittest.TestCase):
         self.assertEqual(self.tmux("show-environment", "-g", "TMUX_FZF_ORDER"),
                          "TMUX_FZF_ORDER=session|window|pane")
 
+    def pane_update_mark(self, name):
+        """_DOTFILES_CHECKED as a new pane's command inherits it, or ''."""
+        record = self.home / name
+        self.tmux("new-window", "-d", "/bin/sh", "-c",
+                  'printenv _DOTFILES_CHECKED > "$1"; tmux wait-for -S "$2"',
+                  "sh", str(record), name)
+        self.tmux("wait-for", name)
+        return record.read_text().strip()
+
+    def test_new_panes_drop_the_login_update_mark_of_the_starting_shell(self):
+        # A server typed in a shell that already ran the login update inherits
+        # that shell's exported mark and hands it to every pane, whose shells
+        # then never update (scripts/chezmoi-update.sh).
+        self.stop_server()
+        self.env["_DOTFILES_CHECKED"] = "1"
+        self.tmux("-f", "/dev/null", "new-session", "-d", "-s", "fixture", "/bin/sh")
+        self.assertEqual(self.pane_update_mark("inherited"), "1")
+        self.source()
+        self.assertEqual(self.pane_update_mark("removed"), "")
+
     def test_tpm_uses_bootstrap_directory_and_reloads_with_spaces_in_home(self):
         tpm = self.home / ".tmux/plugins/tpm/tpm"
         tpm.parent.mkdir(parents=True)
