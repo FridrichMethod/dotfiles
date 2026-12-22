@@ -87,8 +87,8 @@ else {
 $parent = if (Test-Path -LiteralPath /proc/self/cwd) { [IO.FileInfo]::new("/proc/$((Get-Process -Id $PID).Parent.Id)/cwd").LinkTarget } else { '-' }
 [IO.File]::WriteAllLines("$env:PAYLOAD_EVENTS.pymol-cwd", [string[]]@((Get-Location).ProviderPath, [Environment]::CurrentDirectory, $parent))
 if ($env:FAKE_PYMOL_STATUS -and $env:FAKE_PYMOL_STATUS -ne '0') { exit ([int]$env:FAKE_PYMOL_STATUS) }
-foreach ($name in '.pymolrc', '.pymolrc.py', '.codex/skills/pymol-figures/SKILL.md',
-    '.codex/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
+foreach ($name in '.pymolrc', '.pymolrc.py', '.agents/skills/pymol-figures/SKILL.md',
+    '.agents/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
     $file = Join-Path $env:DOTFILES_TEST_PAYLOAD_HOME $name
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
     [IO.File]::WriteAllText($file, '')
@@ -215,8 +215,8 @@ for client in (".agents", ".claude"):
         Assert-True ($run.Code -eq 0 -and $run.Text.Contains('pymol: install done')) $run.Text
         $run = Invoke-Hook $case @('-Now', 'pymol')
         Assert-True ($run.Code -eq 0 -and $run.Text.Contains('pymol: update done')) $run.Text
-        foreach ($name in '.pymolrc.py', '.codex/skills/pymol-figures/SKILL.md',
-            '.codex/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
+        foreach ($name in '.pymolrc.py', '.agents/skills/pymol-figures/SKILL.md',
+            '.agents/skills/pymol-figures/agents/openai.yaml', '.claude/skills/pymol-figures/SKILL.md') {
             [IO.File]::Delete((Join-Path $case.Home $name))
             $run = Invoke-Hook $case @('-Now', 'pymol')
             Assert-True ($run.Code -eq 0 -and $run.Text.Contains('pymol: install done')) "without $($name): $($run.Text)"

@@ -2020,7 +2020,7 @@ interactive `claude` or `codex`.
 
 Every host gets PyMOLScripts (`~/.pymolrc`, `~/.pymolrc.py` and the
 `pymol-figures` skill for both agents), awesome-skills
-(`~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills/awesome-skills`) and
+(`~/.claude/skills` and `~/.agents/skills/awesome-skills`) and
 the [mplplots figure skill](payloads.md#mplplots) for both agents.
 Unix hosts also get coding-agent-kit (account launchers and Claude helpers)
 and sherlock-kit (the shared `shk` command and both site skills).

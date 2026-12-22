@@ -460,7 +460,7 @@ the plotting package in each project that uses it. `dotfiles sync pymol` install
 the `pymol-figures` skill the same way, next to the PyMOL start-up files.
 
 On Unix, including Sherlock and Marlowe, the `shk` item puts the command in
-`~/.local/bin` and both site skills in `~/.codex/skills` and `~/.claude/skills`.
+`~/.local/bin` and both site skills in `~/.agents/skills` and `~/.claude/skills`.
 Projects keep their own configuration and validators. Run `shk --version` to
 see the selected commit. For jobs, [resolve the executable on the cluster](docs/hosts.md#cluster-access)
 before submission so an update cannot change the running workflow.

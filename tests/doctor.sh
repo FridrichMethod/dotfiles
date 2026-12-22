@@ -252,23 +252,21 @@ fi
 echo unexpected-shk-call >>"$EVENT_LOG"
 exit 97
 SH
-for client in .codex .claude; do
+for client in .agents .claude; do
     for skill in sherlock-kit sherlock-kit-marlowe; do
         mkdir -p "$TEST_HOME/$client/skills/$skill"
         printf 'fixture\n' >"$TEST_HOME/$client/skills/$skill/SKILL.md"
     done
     mkdir -p "$TEST_HOME/$client/skills/pymol-figures"
     printf 'fixture\n' >"$TEST_HOME/$client/skills/pymol-figures/SKILL.md"
-done
-for client in .agents .claude; do
     skill_dir=$TEST_HOME/$client/skills/mplplots
     mkdir -p "$skill_dir/references"
     printf 'fixture\n' >"$skill_dir/SKILL.md"
     printf 'guide\n' >"$skill_dir/references/style-guide.md"
     printf '{}\n' >"$skill_dir/.mplplots.json"
 done
-mkdir "$TEST_HOME/.codex/skills/pymol-figures/agents"
-printf 'fixture\n' >"$TEST_HOME/.codex/skills/pymol-figures/agents/openai.yaml"
+mkdir "$TEST_HOME/.agents/skills/pymol-figures/agents"
+printf 'fixture\n' >"$TEST_HOME/.agents/skills/pymol-figures/agents/openai.yaml"
 for helper in statusline notify check-git-hooks; do
     printf '// fixture\n' >"$TEST_HOME/.claude/coding-agent-kit/$helper.cjs"
 done
@@ -843,12 +841,12 @@ assert_row locale ok
 mv "$TEST_HOME/.claude/coding-agent-kit/notify.cjs" "$TEST_TMP/notify.hidden"
 rm "$TEST_HOME/.pymolrc.py"
 SYNC_ADVICE="run $FIXTURE/dotfiles payloads sync ITEM"
-mv "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md" "$TEST_TMP/marlowe.hidden"
+mv "$TEST_HOME/.agents/skills/sherlock-kit-marlowe/SKILL.md" "$TEST_TMP/marlowe.hidden"
 run_doctor payloads-missing-skill DOTFILES_PAYLOAD_ITEMS=shk -- --host sherlock --tsv
 assert_row payloads warn "not installed: shk: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
 # An incomplete install never runs the launcher.
 assert_no_event shk
-mv "$TEST_TMP/marlowe.hidden" "$TEST_HOME/.codex/skills/sherlock-kit-marlowe/SKILL.md"
+mv "$TEST_TMP/marlowe.hidden" "$TEST_HOME/.agents/skills/sherlock-kit-marlowe/SKILL.md"
 run_doctor payloads-both-skills DOTFILES_PAYLOAD_ITEMS=shk -- --host marlowe --tsv
 assert_row payloads ok 'installed: shk' -
 assert_event 'shk --version'
@@ -872,11 +870,6 @@ run_doctor payloads-missing-owner DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-
 assert_row payloads warn "not installed: mplplots: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
 mv "$TEST_TMP/ownership.hidden" "$skill_dir/.mplplots.json"
 skill_dir=$TEST_HOME/.agents/skills/mplplots
-# A copy left only in Codex's deprecated location is not an install.
-mv "$skill_dir" "$TEST_HOME/.codex/skills/mplplots"
-run_doctor payloads-old-codex-copy DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-ubuntu --tsv
-assert_row payloads warn "not installed: mplplots: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
-mv "$TEST_HOME/.codex/skills/mplplots" "$skill_dir"
 for entry in "$TEST_HOME/.agents" "$TEST_HOME/.agents/skills" "$skill_dir" "$skill_dir/references" \
     "$skill_dir/references/style-guide.md" "$skill_dir/SKILL.md" "$skill_dir/.mplplots.json"; do
     mv "$entry" "$TEST_TMP/linked-item"
@@ -907,9 +900,9 @@ printf '# fixture\n' >"$TEST_HOME/.pymolrc.py"
 # The rc files alone are not the pymol item: each file of its figure skill
 # must be there, and no directory on its path may be a link, which the
 # installer refuses. A file goes missing here, a directory becomes a link.
-skill_dir=$TEST_HOME/.codex/skills/pymol-figures
+skill_dir=$TEST_HOME/.agents/skills/pymol-figures
 for entry in "$skill_dir/SKILL.md" "$skill_dir/agents/openai.yaml" "$TEST_HOME/.claude/skills/pymol-figures/SKILL.md" \
-    "$skill_dir/agents" "$skill_dir" "$TEST_HOME/.codex/skills" "$TEST_HOME/.codex" \
+    "$skill_dir/agents" "$skill_dir" "$TEST_HOME/.agents/skills" "$TEST_HOME/.agents" \
     "$TEST_HOME/.claude/skills/pymol-figures" "$TEST_HOME/.claude/skills" "$TEST_HOME/.claude"; do
     mv "$entry" "$TEST_TMP/pymol-item"
     [ ! -d "$TEST_TMP/pymol-item" ] || ln -s "$TEST_TMP/pymol-item" "$entry"

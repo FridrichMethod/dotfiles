@@ -122,9 +122,9 @@ fi
 [ "${FAKE_PYMOL_STATUS:-0}" = 0 ] || exit "$FAKE_PYMOL_STATUS"
 : >"$HOME/.pymolrc"
 : >"$HOME/.pymolrc.py"
-mkdir -p "$HOME/.codex/skills/pymol-figures/agents" "$HOME/.claude/skills/pymol-figures"
-: >"$HOME/.codex/skills/pymol-figures/SKILL.md"
-: >"$HOME/.codex/skills/pymol-figures/agents/openai.yaml"
+mkdir -p "$HOME/.agents/skills/pymol-figures/agents" "$HOME/.claude/skills/pymol-figures"
+: >"$HOME/.agents/skills/pymol-figures/SKILL.md"
+: >"$HOME/.agents/skills/pymol-figures/agents/openai.yaml"
 : >"$HOME/.claude/skills/pymol-figures/SKILL.md"
 SH
 cat >"$REMOTE/awesome-skills/main/install.sh" <<'SH'
@@ -150,7 +150,7 @@ printf '%s\n' '#!/bin/sh' '[ "$*" = --version ] && [ -z "$(cat)" ] && exit 0' \
     'echo unexpected-shk-call >>"$EVENTS"' 'exit 97' >"$root/shk"
 chmod +x "$root/shk"
 [ -L "$HOME/.local/bin/shk" ] || ln -s "$root/shk" "$HOME/.local/bin/shk"
-for client in .codex .claude; do
+for client in .agents .claude; do
     for site in sherlock-kit sherlock-kit-marlowe; do
         mkdir -p "$HOME/$client/skills" "$root/$site"
         printf 'skill\n' >"$root/$site/SKILL.md"
@@ -300,7 +300,7 @@ expect_no_state '--now'
 
 # An explicit shk sync selects only shk. Its probe requires both site skills in
 # both personal roots and a launcher that runs.
-for client in .codex .claude; do
+for client in .agents .claude; do
     for site in sherlock-kit sherlock-kit-marlowe; do
         rm "$HOME_DIR/$client/skills/$site"
         : >"$EVENTS"
@@ -333,8 +333,8 @@ expect_text "$ERR" 'shk: stopped for a person (exit 3)'
 
 # The pymol item is the two rc files and the figure skill of both clients. Any
 # missing file triggers installation again.
-for file in .pymolrc .pymolrc.py .codex/skills/pymol-figures/SKILL.md \
-    .codex/skills/pymol-figures/agents/openai.yaml .claude/skills/pymol-figures/SKILL.md; do
+for file in .pymolrc .pymolrc.py .agents/skills/pymol-figures/SKILL.md \
+    .agents/skills/pymol-figures/agents/openai.yaml .claude/skills/pymol-figures/SKILL.md; do
     rm "$HOME_DIR/$file"
     : >"$EVENTS"
     for doing in installing updating; do
