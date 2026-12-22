@@ -1650,8 +1650,8 @@ code runs in shell or tmux startup, the same trust model as oh-my-zsh's auto-upd
   `clone_listed ID` per row, oh-my-zsh first (the Other Linux quick start
   loops over all of them).
 - **Verify:** doctor rows `oh-my-zsh`, `powerlevel10k`, the six zsh plugins,
-  `tpm`, `tmux-resurrect`, `tmux-fzf`, `tmux-continuum`, `catppuccin-tmux`,
-  `extrakto`, `tmux-yank`, `tmux-floax`, `tmux-which-key`, `tmux-cpu` and
+  `tpm`, `tmux-resurrect`, `tmux-fzf`, `tmux-continuum`, `extrakto`,
+  `tmux-yank`, `tmux-floax`, `tmux-which-key`, `tmux-cpu` and
   `tmux-battery` are `ok`. The clones are provisioned on all Unix hosts;
   the tmux config needs tmux 3.4 or newer (the `tools.tsv` floor).
 - **Human:** no

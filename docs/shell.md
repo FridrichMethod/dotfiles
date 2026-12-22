@@ -232,10 +232,10 @@ The shared config requires tmux 3.4+ and keeps its `Ctrl-b` prefix, mouse suppor
 of scrollback and numbering from 1. [TPM](https://github.com/tmux-plugins/tpm)
 loads [resurrect](https://github.com/tmux-plugins/tmux-resurrect),
 [tmux-fzf](https://github.com/sainnhe/tmux-fzf) and
-[continuum](https://github.com/tmux-plugins/tmux-continuum). Catppuccin Mocha,
-extrakto, yank, FloaX, which-key, CPU/RAM and battery plugins add appearance
-and interaction where the host supports them. No full config framework or
-Oh My Tmux is needed.
+[continuum](https://github.com/tmux-plugins/tmux-continuum). Extrakto, yank,
+FloaX, which-key, CPU/RAM and battery plugins add interaction and status where
+the host supports them. The look is the config's own: it needs no theme
+plugin, full config framework or Oh My Tmux.
 
 On Marlowe only the login env's tmux (3.8) meets the floor. A non-interactive
 shell there, such as `ssh marlowe-plain tmux ...`, finds `/usr/bin/tmux` 3.2a,
@@ -246,14 +246,31 @@ shell. For the same reason a non-interactive doctor there, such as
 `outdated` and exits 1: run the doctor from an interactive login shell
 (`ssh marlowe`), where it finds 3.8.
 
-Without any plugin, the native settings use Catppuccin's Mocha colors:
-transparent status background, mauve active pane borders, centered windows,
-Nerd Font status capsules and PREFIX/COPY/ZOOM indicators. Catppuccin adds
-rounded window tabs; both match WezTerm and Kitty. Window caps use
-explicit foreground colors and the default background, avoiding upstream's
-invalid `fg=none` styles with a transparent status line. Reloading the config
-updates both current and inactive window caps without restarting sessions.
-The status line shows the session, directory and host; CPU/RAM appear when available, and
+`~/.config/tmux/modern.conf` draws the look with tmux's own formats and
+Catppuccin's Mocha colors, matching WezTerm and Kitty: capsules with round caps
+on a transparent background, which need a Nerd Font.
+
+- **Left:** the session, other sessions with an unseen bell (yellow) and the
+  current directory. The session capsule turns peach and reads `PREFIX` while
+  tmux waits for a key, and then lists every session, if they fit, with the
+  ringing ones in yellow. It turns red with `SYNC` while panes are synchronized,
+  and teal with `COPY` in copy mode, `CLOCK` in clock mode or `CHOOSE` in a
+  session, window or buffer list.
+- **Middle:** the windows, centered on the terminal so that a mode or a bell
+  elsewhere does not push them around. Only the current one is filled; icons mark a
+  zoomed window, a marked pane, a bell or activity.
+- **Right:** battery, CPU and RAM, then the host with a server icon over SSH and
+  a laptop icon otherwise. A load turns peach from 70% and red from 90%.
+
+On a narrow terminal the directory and the load go first, then the other
+windows shrink to their numbers. A bell elsewhere always stays: as names, a
+count, or a bell beside the current window. While a window is split and not
+zoomed, each pane carries its number and title on the top border.
+`prefix s`, `prefix w` and the menu open a tree with aligned columns that shows
+bells too. Reloading the config restyles a running server without restarting
+sessions.
+
+CPU/RAM appear when available, and
 battery appears only on a supported battery-powered host. Metrics describe
 the host running tmux, not a particular process or scheduler allocation.
 CPU/RAM jobs forward to tmux-cpu with a private 0700 cache under
@@ -336,8 +353,8 @@ The config uses tmux 3.4 popup, menu and style features without version
 checks; `config/bootstrap/tools.tsv` holds the floor, and older tmux is
 unsupported. TPM statically scans ordinary `@plugin` declarations regardless of
 conditionals; TPM's `@tpm_plugins` option registers extrakto and
-CPU/RAM, the probed battery and desktop-yank plugins, then which-key,
-Catppuccin and FloaX, and is rebuilt on each reload.
+CPU/RAM, the probed battery and desktop-yank plugins, then which-key
+and FloaX, and is rebuilt on each reload.
 
 Continuum saves every 15 minutes while an attached client's status line
 refreshes. It restores sessions, windows, panes, layouts and working

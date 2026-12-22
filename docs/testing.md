@@ -454,9 +454,10 @@ macOS job installs no tmux, and the regression's real-mac tmux 3.8 coverage
 is in [hosts](hosts.md#known-limits).
 With a real tmux on PATH, the `TmuxConfiguration` class sources the config on
 a private socket with a temporary `HOME` (one case with a fake TPM). Among other
-things it loads offline, registers which-key, Catppuccin and FloaX and sets
+things it loads offline, registers which-key and FloaX and sets
 the popup and menu styles without conditions, binds FloaX's keys only once
-its script exists, and follows the session environment for the clipboard
+its script exists, reads the drawn status line from a client attached inside a
+second private tmux, and follows the session environment for the clipboard
 (an SSH client's session turns extrakto's OSC 52 on and drops tmux-yank; a
 session removal of a server-global `SSH_CONNECTION`, the only gate variable
 `update-environment` refreshes, gives `bg`, so a server started over SSH,

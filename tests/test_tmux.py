@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -38,7 +39,6 @@ PLUGINS = {
     "tmux-plugins/tmux-continuum": "continuum.tmux",
 }
 CUSTOM_PLUGINS = {
-    "catppuccin/tmux": ("catppuccin-tmux", "catppuccin.tmux"),
     "laktak/extrakto": ("extrakto", "extrakto.tmux"),
     "tmux-plugins/tmux-yank": ("tmux-yank", "yank.tmux"),
     "omerxx/tmux-floax": ("tmux-floax", "floax.tmux"),
@@ -208,8 +208,6 @@ class TmuxConfiguration(unittest.TestCase):
         self.assertIn("#cba6f7", self.option("pane-active-border-style"))
         self.assertEqual(self.option("mode-keys"), "vi")
         self.assertIn("copy-selection", self.tmux("list-keys", "-T", "copy-mode-vi", "y"))
-        self.assertIn("COPY", self.option("status-left"))
-        self.assertIn("ZOOM", self.option("status-left"))
         self.assertEqual(self.option("set-clipboard"), "on")
         # An application that resets its cursor inherits the pane default.
         self.assertEqual(self.tmux("display-message", "-p", "#{cursor-style}"), "blinking-bar")
@@ -222,26 +220,156 @@ class TmuxConfiguration(unittest.TestCase):
         self.assertEqual(before, self.tmux("list-panes", "-a", "-F", "#{pane_id}"))
         self.assertIn("previous-window", self.tmux("list-keys", "-T", "prefix", "p"))
 
-    def test_metric_jobs_survive_plugin_status_rewriters_with_spaces_in_home(self):
+    def attach(self, columns):
+        """Attach a client inside a second private tmux, used as its terminal."""
+        self.terminal = ["-S", str(self.root / f"terminal-{columns}")]
+        self.addCleanup(subprocess.run, [TMUX, *self.terminal, "kill-server"],
+                        env=self.env, capture_output=True, timeout=10)
+        client = shlex.join([TMUX, "-u", "-S", str(self.socket), "attach-session", "-t", "7"])
+        for command in (["-f", "/dev/null", "new-session", "-d", "-x", str(columns), "-y", "12",
+                         f"env -u TMUX -u TMUX_PANE {client}"],
+                        ["set-option", "-g", "status", "off"],
+                        ["set-option", "-g", "prefix", "None"]):
+            subprocess.run([TMUX, *self.terminal, *command], env=self.env, check=True, timeout=10)
+
+    def type(self, key):
+        subprocess.run([TMUX, *self.terminal, "send-keys", key], env=self.env,
+                       check=True, timeout=10)
+
+    def bar(self, *expected, absent=()):
+        """Return the drawn status line once it shows and hides the given texts."""
+        deadline = time.monotonic() + 8
+        while True:
+            screen = subprocess.run([TMUX, "-u", *self.terminal, "capture-pane", "-p"],
+                                    env=self.env, capture_output=True, timeout=10)
+            lines = screen.stdout.decode().splitlines()
+            line = lines[-1] if lines else ""
+            if (all(text in line for text in expected)
+                    and not any(text in line for text in absent)):
+                # Every capsule is whole: caps alternate, left then right.
+                self.assertRegex(re.sub("[^\ue0b6\ue0b4]", "", line), "^(\ue0b6\ue0b4)+$")
+                return line
+            if time.monotonic() > deadline:
+                self.fail(f"status line {line!r} lacks {expected} or shows {absent}")
+            time.sleep(0.05)
+
+    def sessions(self, windows, others=()):
+        """Load the config with session 7 holding the named windows."""
+        self.source()
+        project = self.home / "project"
+        project.mkdir(exist_ok=True)
+        for index, name in enumerate(windows):
+            command = (("new-session", "-s", "7") if index == 0 else ("new-window", "-t", "7:"))
+            self.tmux(*command, "-d", "-n", name, "-c", str(project), "/bin/sh")
+        self.tmux("select-window", "-t", "7:1")
+        for name in others:
+            self.tmux("new-session", "-d", "-s", name, "/bin/sh")
+
+    def ring(self, *names):
+        # Let the metric jobs of a new client finish, since each one redraws it.
+        # Then nothing but the bell can, before the 15 seconds of status-interval.
+        time.sleep(1)
+        for name in names:
+            self.tmux("send-keys", "-t", f"{name}:", "printf '\\a'", "Enter")
+
+    def test_status_survives_plugin_rewriters_with_spaces_in_home(self):
         scripts = self.home / ".tmux/plugins/tmux-cpu/scripts"
         scripts.mkdir(parents=True)
-        for metric in ("cpu", "ram"):
+        for metric, value in (("cpu", "  7"), ("ram", "93.4")):
             script = scripts / f"{metric}_percentage.sh"
-            script.write_text('#!/bin/sh\nprintf "42%%"\n')
+            script.write_text(f'#!/bin/sh\nprintf "%s%%" "{value}"\n')
             script.chmod(0o755)
-        self.source()
+        self.sessions(["editor", "train"])
         # CPU, battery and continuum read status via show-options before
-        # writing it back. This exposes tmux's literal-dollar escaping.
+        # writing it back. This exposes tmux's literal-dollar escaping and, in
+        # this C locale, the loss of glyphs.
         for _ in range(3):
-            self.tmux("set-option", "-g", "status-right", self.option("status-right"))
-        commands = re.findall(r"#\((python3 .*?)\)", self.option("status-right"))
-        self.assertGreaterEqual(len(commands), 2)
-        for command in commands:
-            expanded = self.tmux("display-message", "-p", command)
-            result = subprocess.run(expanded, shell=True, env=self.env,
-                                    capture_output=True, text=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, "42%")
+            for side in ("status-left", "status-right"):
+                self.tmux("set-option", "-g", side, self.option(side))
+        self.attach(150)
+        host = self.tmux("display-message", "-p", "#{=18:host_short}")
+        self.bar("7", "project", "1  editor", "2  train", " 7%", "93%", host)
+        # Calm loads are green, and 90% or more is red.
+        drawn = subprocess.run([TMUX, "-u", *self.terminal, "capture-pane", "-e", "-p"],
+                               env=self.env, capture_output=True, timeout=10).stdout.decode()
+        self.assertRegex(drawn, r"38;2;166;227;161m[^%]* 7%[^%]*38;2;243;139;168m[^%]*93%")
+
+    def test_modes_are_named_without_moving_the_windows(self):
+        self.sessions(["editor", "train"], ["0", "11"])
+        # An automatically named window keeps its name in a mode too.
+        self.tmux("set-option", "-w", "-t", "7:1", "automatic-rename", "on")
+        self.tmux("split-window", "-d", "-t", "7:1", "/bin/sh")
+        self.attach(150)
+        column = self.bar("2  train", absent=("editor", "PREFIX", "11")).index("train")
+        self.type("C-b")
+        # The prefix lists every session, one-character names first.
+        line = self.bar("PREFIX")
+        names = line[line.index("PREFIX"):line.index("\ue0b4")].split()[1:]
+        self.assertCountEqual(names, ["0", "7", "11", "fixture"])
+        self.assertCountEqual(names[:2], ["0", "7"])
+        self.assertEqual(line.index("train"), column)
+        self.type("Escape")
+        self.bar("train", absent=("PREFIX",))
+        self.tmux("copy-mode", "-t", "7:1")
+        self.assertEqual(self.bar("COPY").index("train"), column)
+        time.sleep(0.8)  # Past tmux's automatic rename interval.
+        self.assertEqual(self.bar("COPY").index("train"), column)
+        self.tmux("send-keys", "-t", "7:1", "-X", "cancel")
+        for command, word in (("clock-mode", "CLOCK"), ("choose-tree", "CHOOSE")):
+            self.tmux(command, *(["-Z"] if word == "CHOOSE" else []), "-t", "7:1")
+            self.assertEqual(self.bar(word).index("train"), column)
+            self.type("q")
+            self.bar("train", absent=(word,))
+        self.tmux("set-option", "-w", "-t", "7:1", "synchronize-panes", "on")
+        self.assertEqual(self.bar("SYNC", absent=("COPY",)).index("train"), column)
+
+    def test_bells_in_other_sessions_stay_visible_when_columns_run_out(self):
+        others = [f"job-{number}" for number in range(10, 15)]
+        self.sessions(["zsh", "claude", "codex"], others)
+        self.attach(180)
+        self.bar("3  codex", absent=("\U000f009e",))
+        self.ring(*others)
+        self.bar("\U000f009e  " + " ".join(others), "project")
+        # Narrow: a count, then a bell beside the current window.
+        # Even the longest host name, cut to 18 characters, fits here.
+        self.attach(84)
+        self.bar("\U000f009e  5", "3  codex", absent=("project",))
+        for number in range(4, 14):
+            self.tmux("new-window", "-d", "-t", "7:", "-n", "window", "/bin/sh")
+        self.bar("\uf489", "\U000f009e \ue0b61  zsh", "13", absent=("window", "claude"))
+        self.tmux("copy-mode", "-t", "7:1")
+        self.bar("\U000f018f", "\U000f009e \ue0b61  zsh")
+
+    def test_wide_terminals_show_every_session_in_full(self):
+        others = [f"project-{number:02}" for number in range(1, 11)]
+        self.sessions(["zsh"], others)
+        self.attach(340)
+        self.ring(*others)
+        self.bar("\U000f009e  " + " ".join(others) + "\ue0b4")
+        self.type("C-b")
+        self.bar("PREFIX", *others)
+
+    def test_names_with_format_characters_are_shown_literally(self):
+        # new-window -n expands formats itself, so escape these hashes for it.
+        self.sessions(["C##", "#[bg=red]x", "a,b}##S"])
+        self.attach(150)
+        self.bar("1  C#", "2  #[bg=red]x", "3  a,b}#S")
+
+    def test_only_split_windows_label_their_panes(self):
+        self.tmux("split-window", "-d", "-t", "fixture:", "/bin/sh")
+        self.tmux("new-window", "-d", "-t", "fixture:", "-n", "single", "/bin/sh")
+        def labels():
+            return dict(line.split() for line in self.tmux(
+                "list-windows", "-t", "fixture", "-F",
+                "#{window_panes} #{pane-border-status}").splitlines())
+        # Windows older than the config follow it too.
+        self.source()
+        self.assertEqual(labels(), {"2": "top", "1": "off"})
+        self.tmux("split-window", "-d", "-t", "fixture:single", "/bin/sh")
+        self.assertEqual(labels(), {"2": "top"})
+        self.tmux("resize-pane", "-Z", "-t", "fixture:single")
+        self.assertEqual(self.tmux("display-message", "-p", "-t", "fixture:single",
+                                   "#{pane-border-status}"), "off")
 
     def test_menu_autobuild_is_disabled_without_startup_installers(self):
         self.source()
@@ -253,8 +381,8 @@ class TmuxConfiguration(unittest.TestCase):
 
     def test_floor_features_load_unconditionally(self):
         self.source()
-        self.assertEqual(self.option("@tpm_plugins").split()[-3:], [
-            "alexwforsythe/tmux-which-key", "catppuccin/tmux", "omerxx/tmux-floax"])
+        self.assertEqual(self.option("@tpm_plugins").split()[-2:], [
+            "alexwforsythe/tmux-which-key", "omerxx/tmux-floax"])
         for name, value in {
             "popup-style": "bg=#1e1e2e,fg=#cdd6f4", "popup-border-style": "fg=#cba6f7",
             "popup-border-lines": "rounded", "menu-style": "bg=#1e1e2e,fg=#cdd6f4",
@@ -389,6 +517,8 @@ class TmuxConfiguration(unittest.TestCase):
         # that shell's exported mark and hands it to every pane, whose shells
         # then never update (scripts/chezmoi-update.sh).
         self.stop_server()
+        # The stopped server may still be removing its socket.
+        self.socket = self.root / "marked-socket"
         self.env["_DOTFILES_CHECKED"] = "1"
         self.tmux("-f", "/dev/null", "new-session", "-d", "-s", "fixture", "/bin/sh")
         self.assertEqual(self.pane_update_mark("inherited"), "1")

@@ -357,7 +357,7 @@ not diagnostics to clean up.
 - mac: the macOS CI job installs no tmux, so `tests/tmux.sh`'s real-tmux
   `TmuxConfiguration` cases skip there and its green result alone is not tmux
   evidence. Linux CI runs the suite with tmux 3.4. On the real mac host with
-  tmux 3.8 all 16 tests pass without skips, including the six
+  tmux 3.8 every test passes without skips, including the six
   quoted-directory/action menu cases. A change to the tmux config or to
   `tests/test_tmux.py` is verified on macOS only by rerunning `tests/tmux.sh`
   on the mac host.
