@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import time
 import unittest
@@ -37,7 +38,8 @@ class UpdateFixture(ChezmoiFixture):
         for name, executable in (("chezmoi", self.binary), ("git", shutil.which("git")),
                                  ("dirname", shutil.which("dirname")), ("false", shutil.which("false")),
                                  ("find", shutil.which("find")), ("mkdir", shutil.which("mkdir")),
-                                 ("rmdir", shutil.which("rmdir"))):
+                                 ("rmdir", shutil.which("rmdir")), ("sleep", shutil.which("sleep")),
+                                 ("ps", shutil.which("ps")), ("awk", shutil.which("awk"))):
             if executable is None:
                 raise unittest.SkipTest(f"Unix login-update prerequisite: {name}")
             (self.bin / name).symlink_to(executable)
@@ -80,9 +82,17 @@ class UpdateFixture(ChezmoiFixture):
         self.commit("upstream update", self.producer)
         self.git("push", "origin", "main", cwd=self.producer)
 
-    def hook(self, script="scripts/chezmoi-update.sh", code='. "$1"', env=None, interactive=True, input=None):
+    def hasten_limit(self):
+        # The fetch limit counts one-second sleeps; make each a twentieth.
+        fake = self.bin / "sleep"
+        fake.unlink()
+        fake.write_text("#!/bin/sh\nexec /bin/sleep 0.05\n")
+        fake.chmod(0o700)
+
+    def hook(self, script="scripts/chezmoi-update.sh", code='. "$1"', env=None, interactive=True, input=None,
+             shell=("/bin/bash", "--noprofile", "--norc")):
         selected = ROOT / script
-        return subprocess.run(["/bin/bash", "--noprofile", "--norc", "-ic" if interactive else "-c",
+        return subprocess.run([*shell, "-ic" if interactive else "-c",
                                code, "fixture", str(selected)], cwd=self.root,
                               env={**self.env, **(env or {})}, input=input,
                               **({"stdin": subprocess.DEVNULL} if input is None else {}),
@@ -270,6 +280,55 @@ class UnixUpdateTests(unittest.TestCase):
             self.assertFalse(f.lock.exists(), "a failed update must release its lock")
             self.assertEqual(f.git("rev-parse", "HEAD"), before)
             self.assertEqual((f.destination / ".sample").read_text(), "before\n")
+
+    def test_unanswered_fetch_ends_at_the_limit(self):
+        # Git's own limits cover neither a dropped connect nor a silent TLS
+        # handshake, and ssh's only the connect: the login waited for minutes.
+        shells = [("/bin/bash", "--noprofile", "--norc")]
+        if shutil.which("zsh"):
+            shells.append((shutil.which("zsh"), "-f"))
+        for shell in shells:
+            for stage in ("connect", "handshake", "ssh"):
+                with self.subTest(shell=shell[0], stage=stage), UpdateFixture() as f, socket.socket() as server:
+                    f.hasten_limit()
+                    # Nothing accepts: the kernel completes the TCP connect and
+                    # no TLS answer follows, until a full queue drops connects.
+                    server.bind(("127.0.0.1", 0))
+                    server.listen(1)
+                    queued = [socket.socket() for _ in range(8 if stage == "connect" else 0)]
+                    for client in queued:
+                        self.addCleanup(client.close)
+                        client.setblocking(False)
+                        client.connect_ex(server.getsockname())
+                    url = f"https://127.0.0.1:{server.getsockname()[1]}/dotfiles.git"
+                    if stage == "ssh":
+                        url = f"ssh://fixture.invalid{f.root}/dotfiles.git"
+                        (f.bin / "ssh").write_text("#!/bin/sh\n/bin/sleep 60\n")
+                        (f.bin / "ssh").chmod(0o700)
+                    f.git("remote", "set-url", "origin", url)
+                    before = f.git("rev-parse", "HEAD")
+                    self.assert_warning(f.hook(shell=shell))
+                    self.assertFalse(f.lock.exists(), "an ended update must release its lock")
+                    self.assertEqual(f.git("rev-parse", "HEAD"), before)
+                    self.assertEqual((f.destination / ".sample").read_text(), "before\n")
+                    processes = subprocess.run(["ps", "-A", "-o", "args="], capture_output=True, text=True,
+                                               timeout=15, check=True).stdout
+                    self.assertNotIn(url.partition("://")[2].removeprefix("fixture.invalid"), processes)
+
+    def test_limit_never_cuts_a_merge_short(self):
+        # Ending a checkout halfway would leave a dirty source, which every
+        # later login refuses.
+        with UpdateFixture() as f:
+            f.hasten_limit()
+            f.git("config", "filter.slow.smudge", "/bin/sleep 3; /bin/cat")
+            (f.producer / ".gitattributes").write_text("home/dot_sample filter=slow\n")
+            f.advance()
+            started = time.monotonic()
+            result = f.hook()
+            self.assertGreater(time.monotonic() - started, 3, "the merge must outlast the limit")
+            self.assertNotIn("[dotfiles] [warn]", result.stderr)
+            self.assertEqual((f.destination / ".sample").read_text(), "after\n")
+            self.assertEqual(f.git("status", "--porcelain"), "")
 
     def test_invalid_config_and_onedrive_refuse_before_state_write(self):
         for kind in ("other-home", "no-source-line", "symlink", "working-tree", "OneDrive"):

@@ -103,9 +103,32 @@ _dotfiles_chezmoi_update() (
         '{{ if and (eq .chezmoi.config.update.command "git") (eq (toJson .chezmoi.config.update.args) "[\"-c\",\"rebase.autoStash=false\",\"-c\",\"merge.autoStash=false\",\"pull\",\"--ff-only\",\"--no-rebase\",\"--no-autostash\",\"--no-recurse-submodules\"]") (not .chezmoi.config.update.recurseSubmodules) (not .chezmoi.config.git.autoadd) (not .chezmoi.config.git.autocommit) (not .chezmoi.config.git.autopush) }}safe{{ end }}' \
         </dev/null 2>/dev/null) || return 1
     [ "$_df_contract" = safe ] || return 1
+    # The login waits for this update, and no Git or SSH setting bounds an
+    # unanswered HTTPS connect, a silent TLS handshake or an SSH session that
+    # stalls. After 20 seconds end the fetch, which fails the update. Match only
+    # git fetch and its children below this subshell: a merge or an apply that has
+    # begun must finish, or it would leave a dirty source or a partial home. The
+    # watch ends within a second of the subshell.
+    _df_self=$(exec /bin/sh -c 'echo "$PPID"')
+    (
+        _df_waited=0
+        while sleep 1 && kill -0 "$_df_self"; do
+            _df_waited=$((_df_waited + 1))
+            [ "$_df_waited" -ge 20 ] || continue
+            ps -A -o pid= -o ppid= -o args= | awk -v self="$_df_self" '
+                { parent[$1] = $2; if ($3 ~ /(^|\/)git$/ && $4 == "fetch") fetch[$1] = 1 }
+                END {
+                    for (pid in parent) {
+                        found = 0
+                        for (p = pid; p in parent && p != self && p > 1; p = parent[p]) if (p in fetch) found = 1
+                        if (found && p == self) print pid
+                    }
+                }' | while read -r _df_pid; do kill "$_df_pid"; done
+        done
+    ) </dev/null >/dev/null 2>&1 &
     # Less-interactive also refuses preexisting new targets with no entry in
     # chezmoi's state; error-on-conflict alone can silently adopt/overwrite them.
-    # Transport timeouts bound normal network failures; builtin age and closed
+    # The fetch limit above bounds network failures; builtin age and closed
     # stdin avoid unlock prompts. chezmoi's output is not a secret-redaction
     # boundary.
     # Preserve shared parent modes. Missing parents require reviewed operator

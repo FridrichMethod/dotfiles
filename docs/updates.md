@@ -99,10 +99,12 @@ The updater stops, with a warning and without touching the destination, when:
   held open exclusively, which stays in place and blocks nobody once its login
   ends or dies. Manual chezmoi and Git commands do not take the lock.
 - Transport is limited: an SSH connect timeout and an HTTPS low-speed abort
-  end normal network failures, and on Windows each chezmoi process, with its
-  children, is killed after 60 seconds. An SSH session that stalls after
-  connecting, or an HTTPS connect to a silently dropped route, can wait for
-  the operating system's defaults.
+  end normal network failures. Neither covers an HTTPS connect to a silently
+  dropped route, a TLS handshake nobody answers or an SSH session that stalls
+  after connecting, so on Unix a fetch still running after 20 seconds is
+  ended, the login warns and the next one retries. A merge or an apply that
+  has begun is never cut short. Ctrl-C ends the update sooner. On Windows each
+  chezmoi process, with its children, is killed after 60 seconds.
 
 ## Failure
 
