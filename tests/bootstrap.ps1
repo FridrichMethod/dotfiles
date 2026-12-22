@@ -215,7 +215,7 @@ function Set-FixtureHealthy {
         (Join-Path $Fixture.LocalAppData 'awesome-skills/claude.json') = '{}'
         (Join-Path $Fixture.Home 'miniconda3/Scripts/conda.exe') = ''
     }
-    foreach ($client in '.codex', '.claude') {
+    foreach ($client in '.agents', '.claude') {
         foreach ($file in 'SKILL.md', 'references/style-guide.md', '.mplplots.json') {
             $files[(Join-Path $Fixture.Home "$client/skills/mplplots/$file")] = 'fixture'
         }
@@ -949,6 +949,13 @@ exit 0
             Assert-True ($run.Lines -contains "warn`tpayloads`tai`t$short`tdocs/bootstrap.md H7-payloads") "without $($file): $($run.Stdout)"
             [IO.File]::WriteAllText($path, 'fixture')
         }
+        # A copy left only in Codex's deprecated location is not an install.
+        $skillDir = Join-Path $fixture.Home '.agents/skills/mplplots'
+        $oldSkillDir = Join-Path $fixture.Home '.codex/skills/mplplots'
+        [IO.Directory]::Move($skillDir, $oldSkillDir)
+        $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true } @{ DOTFILES_PAYLOAD_ITEMS = 'mplplots' }
+        Assert-True ($run.Lines -contains "warn`tpayloads`tai`tnot installed: mplplots: run sync-payloads ITEM`tdocs/bootstrap.md H7-payloads") "old Codex copy: $($run.Stdout)"
+        [IO.Directory]::Move($oldSkillDir, $skillDir)
         [IO.File]::Delete((Join-Path $fixture.Home '.claude/skills/mplplots/references/style-guide.md'))
         $run = Invoke-Fixture $fixture scripts/commands/doctor.ps1 @{ Tsv = $true } @{ DOTFILES_PAYLOAD_ITEMS = 'mplplots' }
         Assert-True ($run.Lines -contains "warn`tpayloads`tai`tnot installed: mplplots: run sync-payloads ITEM`tdocs/bootstrap.md H7-payloads") "partial skill: $($run.Stdout)"

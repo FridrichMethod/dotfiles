@@ -18,7 +18,7 @@ Each repository's README documents what it installs and the state it keeps.
 | `pymol` | [PyMOLScripts](https://github.com/FridrichMethod/PyMOLScripts) | `~/.pymolrc`, `~/.pymolrc.py` and the `pymol-figures` skill in `~/.codex/skills/pymol-figures/` and `~/.claude/skills/pymol-figures/` | the same files in `$HOME` |
 | `skills` | [awesome-skills](https://github.com/FridrichMethod/awesome-skills) | Skill copies under `~/.claude/skills/`, `~/.codex/skills/` and `~/.agents/skills/awesome-skills/`, with selection and visibility managed by its installer | the same, through its `install.ps1` |
 | `shk` | [sherlock-kit](https://github.com/FridrichMethod/sherlock-kit) | [Shared CLI and both site skills](#sherlock-kit) for workstations, Sherlock and Marlowe | skipped |
-| `mplplots` | [mplplots](https://github.com/FridrichMethod/mplplots) | [Publication figure skill](#mplplots) in `~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/` | the same two directories in `$HOME` |
+| `mplplots` | [mplplots](https://github.com/FridrichMethod/mplplots) | [Publication figure skill](#mplplots) in `~/.agents/skills/mplplots/` and `~/.claude/skills/mplplots/` | the same two directories in `$HOME` |
 
 `home/.policy/claude-settings.json` runs the helpers by their home-relative
 path, for example
@@ -43,7 +43,7 @@ rejects duplicate rows and unknown fields.
 | `unix-probe`, `windows-probe` | succeeds once the item is installed; until then the backend runs its install command, after that its update command |
 | `unix-install`, `windows-install` | First install. Windows skips items without a `windows-install` row (`kit` and `shk`) and reports an explicit request for either with exit 0. |
 | `unix-update`, `windows-update` | Optional update command. All items reuse the install command for updates. |
-| `person-status` | A stop that needs a person. Exit 3 covers local edits to the PyMOL rc or skill files, a conflicting sherlock-kit or mplplots destination, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
+| `person-status` | A stop that needs a person. Exit 3 covers local edits to the PyMOL rc or skill files, a conflicting sherlock-kit or mplplots destination, an edited or unowned mplplots copy in Codex's deprecated location, or an awesome-skills recovery or selection decision. The installer explains how to proceed. |
 
 The Unix backend evaluates `unix-*` entries in POSIX `sh`. The Windows
 backend evaluates `windows-*` entries in PowerShell 7. Each backend provides
@@ -387,9 +387,11 @@ from `main` and runs `install_skill.py --client all` with isolated Python 3.11
 or newer: `python3` on Unix, and `python`, `python3` or the `py` launcher on
 [native Windows](#native-windows). The installer resolves `main` with Git once,
 then downloads both documents at that commit. Each personal directory,
-`~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/`, holds `SKILL.md`,
-`references/style-guide.md` and a `.mplplots.json` receipt as regular files.
-No local checkout is needed.
+`~/.agents/skills/mplplots/` (Codex) and `~/.claude/skills/mplplots/`, holds
+`SKILL.md`, `references/style-guide.md` and a `.mplplots.json` receipt as
+regular files. The installer removes its own unedited copy from Codex's
+deprecated location, `~/.codex/skills/mplplots/`, and stops at anything else
+there. No local checkout is needed.
 Install the Python package in the project that draws the figures.
 
 The offline doctor checks both directories and all six files. A sync repairs
@@ -504,7 +506,7 @@ codex-as --version                              # coding-agent-kit X.Y.Z (manage
 shk --version                                   # sherlock-kit with its Git commit
 ls -l ~/.pymolrc ~/.pymolrc.py                  # regular files
 ls -la ~/.codex/skills/pymol-figures ~/.claude/skills/pymol-figures
-ls -la ~/.codex/skills/mplplots ~/.claude/skills/mplplots
+ls -la ~/.agents/skills/mplplots ~/.claude/skills/mplplots
 ```
 
 On Windows, use `sync-payloads` (PyMOLScripts, awesome-skills and mplplots) and

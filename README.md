@@ -454,7 +454,7 @@ On native Windows use `dotfiles payloads sync`, these profile functions, or
 `& CHECKOUT\dotfiles.ps1 payloads sync` in an ordinary, unelevated PowerShell.
 Windows syncs PyMOLScripts, awesome-skills and mplplots.
 
-`dotfiles sync mplplots` installs ordinary files in `~/.codex/skills/mplplots/` and
+`dotfiles sync mplplots` installs ordinary files in `~/.agents/skills/mplplots/` and
 `~/.claude/skills/mplplots/`. The skill works without a source checkout. Install
 the plotting package in each project that uses it. `dotfiles sync pymol` installs
 the `pymol-figures` skill the same way, next to the PyMOL start-up files.

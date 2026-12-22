@@ -174,7 +174,7 @@ subprocess.run(["record-cwd", "mplplots"], check=True)
 status = int(os.environ.get("FAKE_MPLPLOTS_STATUS", 0))
 if status:
     sys.exit(status)
-for client in (".codex", ".claude"):
+for client in (".agents", ".claude"):
     root = Path.home() / client / "skills" / "mplplots"
     (root / "references").mkdir(parents=True, exist_ok=True)
     (root / "SKILL.md").write_text("skill\n")
@@ -347,7 +347,7 @@ done
 
 # The skill has ordinary copies in both clients. A missing file triggers
 # installation again. Explicit selection must not run the other payloads.
-for client in .codex .claude; do
+for client in .agents .claude; do
     skill_dir=$HOME_DIR/$client/skills/mplplots
     for file in SKILL.md references/style-guide.md; do
         rm "$skill_dir/$file"

@@ -134,7 +134,7 @@ automatic = os.environ.get("PYTHON_MANAGER_AUTOMATIC_INSTALL", "unset")
 Path(f"{events}.mplplots-automatic").write_text(automatic, encoding="utf-8")
 if os.environ.get("FAKE_MPLPLOTS_STATUS"):
     sys.exit(int(os.environ["FAKE_MPLPLOTS_STATUS"]))
-for client in (".codex", ".claude"):
+for client in (".agents", ".claude"):
     target = Path(os.environ["DOTFILES_TEST_PAYLOAD_HOME"]) / client / "skills/mplplots"
     (target / "references").mkdir(parents=True, exist_ok=True)
     for name in ("SKILL.md", "references/style-guide.md", ".mplplots.json"):
@@ -228,7 +228,7 @@ for client in (".codex", ".claude"):
         Assert-True ($run.Code -eq 0 -and (Get-Events $case) -ceq 'mplplots-install [--client all]') $run.Text
         $run = Invoke-Hook $case @('-Now', 'mplplots')
         Assert-True ($run.Code -eq 0 -and $run.Text.Contains('mplplots: update done')) $run.Text
-        [IO.File]::Delete((Join-Path $case.Home '.codex/skills/mplplots/references/style-guide.md'))
+        [IO.File]::Delete((Join-Path $case.Home '.agents/skills/mplplots/references/style-guide.md'))
         $run = Invoke-Hook $case @('-Now', 'mplplots')
         Assert-True ($run.Code -eq 0 -and $run.Text.Contains('mplplots: install done')) $run.Text
         $run = Invoke-Hook $case @('-Now', 'mplplots') @{ FAKE_MPLPLOTS_STATUS = '3' }
@@ -295,7 +295,7 @@ for client in (".codex", ".claude"):
     function Assert-MplplotsInstalled($Case, $Run) {
         Assert-True ($Run.Code -eq 0 -and (Get-Events $Case) -ceq 'mplplots-install [--client all]') "exit $($Run.Code): $($Run.Text)"
         Assert-True (-not $Run.Text.Contains('fake noise')) "a skipped candidate was not quiet: $($Run.Text)"
-        foreach ($client in '.codex', '.claude') {
+        foreach ($client in '.agents', '.claude') {
             Assert-True (Test-Path -LiteralPath (Join-Path $Case.Home "$client/skills/mplplots/SKILL.md") -PathType Leaf) "no mplplots skill in $client"
         }
     }

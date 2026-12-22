@@ -257,13 +257,15 @@ for client in .codex .claude; do
         mkdir -p "$TEST_HOME/$client/skills/$skill"
         printf 'fixture\n' >"$TEST_HOME/$client/skills/$skill/SKILL.md"
     done
+    mkdir -p "$TEST_HOME/$client/skills/pymol-figures"
+    printf 'fixture\n' >"$TEST_HOME/$client/skills/pymol-figures/SKILL.md"
+done
+for client in .agents .claude; do
     skill_dir=$TEST_HOME/$client/skills/mplplots
     mkdir -p "$skill_dir/references"
     printf 'fixture\n' >"$skill_dir/SKILL.md"
     printf 'guide\n' >"$skill_dir/references/style-guide.md"
     printf '{}\n' >"$skill_dir/.mplplots.json"
-    mkdir -p "$TEST_HOME/$client/skills/pymol-figures"
-    printf 'fixture\n' >"$TEST_HOME/$client/skills/pymol-figures/SKILL.md"
 done
 mkdir "$TEST_HOME/.codex/skills/pymol-figures/agents"
 printf 'fixture\n' >"$TEST_HOME/.codex/skills/pymol-figures/agents/openai.yaml"
@@ -869,8 +871,13 @@ mv "$skill_dir/.mplplots.json" "$TEST_TMP/ownership.hidden"
 run_doctor payloads-missing-owner DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-ubuntu --tsv
 assert_row payloads warn "not installed: mplplots: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
 mv "$TEST_TMP/ownership.hidden" "$skill_dir/.mplplots.json"
-skill_dir=$TEST_HOME/.codex/skills/mplplots
-for entry in "$TEST_HOME/.codex" "$TEST_HOME/.codex/skills" "$skill_dir" "$skill_dir/references" \
+skill_dir=$TEST_HOME/.agents/skills/mplplots
+# A copy left only in Codex's deprecated location is not an install.
+mv "$skill_dir" "$TEST_HOME/.codex/skills/mplplots"
+run_doctor payloads-old-codex-copy DOTFILES_PAYLOAD_ITEMS=mplplots -- --host lab-ubuntu --tsv
+assert_row payloads warn "not installed: mplplots: $SYNC_ADVICE" 'docs/bootstrap.md H7-payloads'
+mv "$TEST_HOME/.codex/skills/mplplots" "$skill_dir"
+for entry in "$TEST_HOME/.agents" "$TEST_HOME/.agents/skills" "$skill_dir" "$skill_dir/references" \
     "$skill_dir/references/style-guide.md" "$skill_dir/SKILL.md" "$skill_dir/.mplplots.json"; do
     mv "$entry" "$TEST_TMP/linked-item"
     ln -s "$TEST_TMP/linked-item" "$entry"
