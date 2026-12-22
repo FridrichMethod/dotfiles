@@ -350,6 +350,16 @@ class TmuxConfiguration(unittest.TestCase):
                     finally:
                         self.tmux("kill-pane", "-t", pane)
 
+    def test_menu_does_not_run_commands_from_a_window_name(self):
+        self.source()
+        items = shlex.split(self.tmux("display-message", "-p", "#{@wk_menu_windows}"))
+        action = items[items.index("Close") + 2]
+        self.tmux("rename-window", "-t", "fixture:", 'x" ; set -g @name-injected yes ; "')
+        # display-menu expands the action's formats before parsing it.
+        expanded = self.tmux("display-message", "-p", "-t", "fixture:", action)
+        self.assertNotIn("injected", expanded)
+        self.assertIn("Close window #W? (y/n)", expanded)
+
     def test_recovery_policy_uses_a_concrete_host_directory(self):
         self.source()
         for name, value in {
