@@ -369,9 +369,11 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
 - &#x1F4DD; **Global instructions.** For implementation tasks, agents commit
   each independently reviewable change locally as soon as its checks pass.
   This applies on `main`, on task branches and in each parallel worktree.
-  User limits and project rules take precedence. A commit-only request
-  stops at local commits.
-  Pushing and publishing require separate authorization.
+  Once all task branches pass their checks, one coordinator merges them into
+  local `main` or the specified target and verifies that every original branch
+  tip is in its history. Use a fast-forward or merge commit by default.
+  User limits and project rules take precedence. A commit-only request stops
+  at local commits. Pushing and publishing require separate authorization.
   Both guides direct agents to use local `gh` and `git` for GitHub and to
   skip GitHub connectors and their authorization prompts, including SU MCP Gateway.
   Each tool has its own rules for destructive operations.
