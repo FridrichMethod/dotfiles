@@ -366,12 +366,10 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
 | `home/.policy/codex-config.toml` | Merged into `~/.codex/config.toml` |
 | `home/dot_codex/rules/portable.rules` | An ordinary file beside the untouched host-local `default.rules` |
 
-- &#x1F4DD; **Global instructions.** For implementation tasks, agents commit
-  each independently reviewable change locally as soon as its checks pass.
-  This applies on `main`, on task branches and in each parallel worktree.
-  Once all task branches pass their checks, one coordinator merges them into
-  local `main` or the specified target and verifies that every original branch
-  tip is in its history. Use a fast-forward or merge commit by default.
+- &#x1F4DD; **Global instructions.** Agents commit implementation work
+  incrementally on every branch and in each worktree. After verification,
+  they merge task branches into local `main` or the specified target,
+  preserving the original commits.
   User limits and project rules take precedence. A commit-only request stops
   at local commits. Pushing and publishing require separate authorization.
   Both guides direct agents to use local `gh` and `git` for GitHub and to
