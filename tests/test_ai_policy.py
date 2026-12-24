@@ -291,6 +291,8 @@ def guide_problems(claude_text, codex_text):
     if not any("merge task branches into local `main`" in line and "preserving the original commits" in line
                for line in shared_codex):
         return ["global guides must preserve task commits during integration"]
+    if not any("`type(scope): summary`" in line and "including merges" in line for line in shared_codex):
+        return ["global guides must require scoped commit subjects by default, including merges"]
     return []
 
 
@@ -507,6 +509,10 @@ class PolicyMutationTests(unittest.TestCase):
                 guide.replace("every worktree", "one worktree") for guide in (claude, codex)),
             "task commits squashed": tuple(
                 guide.replace("preserving the original commits", "squashing the commits") for guide in (claude, codex)),
+            "commit scope dropped": tuple(
+                guide.replace("type(scope): summary", "type: summary") for guide in (claude, codex)),
+            "merges exempt": tuple(
+                guide.replace("including merges", "except merges") for guide in (claude, codex)),
             "Claude bullet removed": ("\n".join(line for line in claude.split("\n")
                                                 if not line.startswith(CLAUDE_ONLY_BULLET)), codex),
             "Codex range unterminated": (claude, "\n".join(line for line in codex.split("\n")

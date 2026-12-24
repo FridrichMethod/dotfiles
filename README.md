@@ -369,7 +369,8 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
 - &#x1F4DD; **Global instructions.** Agents commit implementation work
   incrementally on every branch and in each worktree. After verification,
   they merge task branches into local `main` or the specified target,
-  preserving the original commits.
+  preserving the original commits. Commit subjects, including merges,
+  default to `type(scope): summary`.
   User limits and project rules take precedence. A commit-only request stops
   at local commits. Pushing and publishing require separate authorization.
   Both guides direct agents to use local `gh` and `git` for GitHub and to
