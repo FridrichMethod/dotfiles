@@ -76,6 +76,7 @@
 {{ end }}
 {{ if ne .host "win" }}
 .local/bin/dotfiles.ps1
+.wezterm.lua
 Documents
 AppData
 .wslconfig

@@ -118,6 +118,10 @@ reports it once for that login.
 
 ## Terminal cursor
 
+Only the Windows role manages `~/.wezterm.lua`. When WezTerm opens WSL,
+zsh uses `TERM_PROGRAM=WezTerm` to enable Powerlevel10k prompt and command
+marks. WSL needs no local copy of the Lua file.
+
 The shell prompt uses a blinking vertical bar. Vim and Neovim show a block
 in Normal mode, a bar in Insert mode and an underline in Replace mode.
 Terminal Vim sets the block when entering its alternate screen, before the

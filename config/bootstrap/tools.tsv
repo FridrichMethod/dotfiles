@@ -101,7 +101,7 @@ claude	ai	mac,wsl-ubuntu,lab-ubuntu,win	claude	--version	-	Claude Code is unavai
 # Presence-only: `codex --version` writes $CODEX_HOME/tmp/arg0 once ~/.codex exists.
 codex	ai	mac,wsl-ubuntu,lab-ubuntu,win	codex	-	-	Codex is unavailable	S5-codex
 kitty	desktop	mac,lab-ubuntu	kitty	--version	-	the dotfiles kitty.conf has no terminal to configure	S6-kitty
-wezterm	desktop	mac,win	wezterm	-	-	the dotfiles .wezterm.lua has no terminal to configure	S2-brew-bundle
+wezterm	desktop	win	wezterm	-	-	the dotfiles .wezterm.lua has no terminal to configure	W1-winget
 nerd-font	desktop	mac,lab-ubuntu,win	font:CaskaydiaMono Nerd Font	-	-	prompt, eza and terminal icons render as boxes	S6-nerd-font
 windows-terminal	desktop	win	wt	-	-	the dotfiles Windows Terminal settings are unused	W1-winget
 oh-my-posh	desktop	win	oh-my-posh	version	-	the default PowerShell prompt replaces the tracked theme	W1-winget
@@ -112,7 +112,7 @@ commandnotfound	desktop	win	psmodule:Microsoft.WinGet.CommandNotFound	-	-	no win
 pre-commit	contributor	all	pre-commit	-	-	pre-commit run --all-files cannot run	X-contributor
 shfmt	contributor	unix	shfmt	--version	3.13.0	manual shfmt runs miss the zsh dialect	X-contributor
 shellcheck	contributor	unix	shellcheck	--version	-	manual shellcheck runs fail	X-contributor
-stylua	contributor	unix	stylua	--version	-	manual Lua formatting of .wezterm.lua fails	X-contributor
+stylua	contributor	unix	stylua	--version	-	manual formatting of Lua source files fails	X-contributor
 miniconda	host	mac,wsl-ubuntu,sherlock,marlowe	file:$HOME/miniconda3/bin/conda	-	-	the overlay conda and mamba hooks fall back to a dead PATH entry	X-host-tools
 miniconda-apps	host	lab-ubuntu	file:/apps/miniconda3/bin/conda	-	-	the overlay conda and mamba hooks fall back to a dead PATH entry	X-host-tools
 miniconda-win	host	win	file:$HOME/miniconda3/Scripts/conda.exe	-	-	the lazy conda stub in profile.ps1 is not defined	X-host-tools

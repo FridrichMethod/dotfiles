@@ -1300,9 +1300,10 @@ the core Brewfile, and the rest (zsh, curl, rsync, tar, file, col, man) are
 macOS baseline. One Brewfile per tier in
 [`brew/`](../config/bootstrap/brew/): `core` (fzf, zoxide, eza, fd, bat;
 on macOS also python, git-lfs and tmux), `cli` (ripgrep, git-delta, tlrc,
-chafa, jq, neovim, aria2, uv, gh), `ai` and `desktop` (macOS casks only:
-claude-code and codex; kitty, wezterm and the CaskaydiaMono Nerd Font) and
-`contributor`. `--no-upgrade` never upgrades what is already installed, so an
+chafa, jq, neovim, aria2, uv, gh), `ai`, `desktop` and `contributor`. Two
+Brewfiles contain only macOS casks. The `ai` tier installs claude-code and
+codex, and `desktop` installs kitty and the CaskaydiaMono Nerd Font.
+`--no-upgrade` never upgrades what is already installed, so an
 old formula shows up as `outdated` in the doctor; upgrade it deliberately with
 `brew upgrade <name>`. Never `brew bundle cleanup`.
 
@@ -1381,8 +1382,8 @@ pinned, in `# conflicts: FORMULA OTHER...` lines and, for casks,
 install `fd`), `cli`'s `tlrc tldr tealdeer` (all three install `tldr`: tlrc
 `conflicts_with` tealdeer, and `tldr` is the C client, which has no Homebrew
 formula but whose keg stays on a host that installed it), and the
-macOS casks `claude-code` (`ai`, against `claude-code@latest`), `kitty` and
-`wezterm` (`desktop`, each against its `@nightly` cask). Before it runs brew at
+macOS casks `claude-code` (`ai`, against `claude-code@latest`) and `kitty`
+(`desktop`, against `kitty@nightly`). Before it runs brew at
 all, in `--check` and apply alike, S2-brew-bundle looks for each OTHER that is
 installed while the Brewfile's own entry is not: a formula keg (`Cellar/OTHER`
 under the Homebrew prefix it found, or under `$HOMEBREW_CELLAR`) while FORMULA
@@ -1418,8 +1419,7 @@ stops again at the owner's `sudo` block rather than bundling.
 A keg of the C client prints the same block with `tldr` in place of
 `tealdeer` (it installs the same `tldr` as tlrc); Homebrew uninstalls, and
 links, a keg that has no formula. The `tldr` command comes back from the
-`tlrc` formula on the next run (a cask such as `wezterm@nightly` likewise
-gives way to `wezterm`). tlrc's `--color` takes a value; the C client
+`tlrc` formula on the next run. tlrc's `--color` takes a value. The C client
 (tldr-c-client), whose `tldr` keg stays on a host that installed it, takes a
 bare `-C`. The fzf-tab previews try `tldr --color always` (tlrc,
 tealdeer) and then `tldr -C`, so they color with every client, and run both
@@ -1921,7 +1921,10 @@ which does not suit a shared machine such as lab-ubuntu.
 
 ## Phase 6: desktop
 
-Not in the default tiers; select `--tier all` (or add `desktop`).
+Select `--tier all` or add `desktop` to the default tiers. On macOS,
+`./dotfiles doctor --host mac --list` lists kitty and the Nerd Font for
+this tier. Only Windows installs and checks WezTerm through
+[W1-winget](#w1-winget-winget-import).
 
 ### S6-nerd-font: Nerd Font
 
@@ -1944,7 +1947,7 @@ belongs to the Windows terminal, not the distribution.
   By hand:
   `f=$(fetch_pinned nerd-font) && d=~/.local/share/fonts/CaskaydiaMonoNerdFont && mkdir -p "$d" && tar -C "$d" -xJf "$f" && fc-cache -f`
 - **Verify:** the check prints a font file and `fc-list | grep -i 'CaskaydiaMono Nerd Font'`
-  lists the family; prompt and `eza` icons render in kitty and WezTerm.
+  lists the family. Prompt and `eza` icons render in kitty.
 - **Human:** no
 
 ### S6-kitty: kitty
@@ -2454,13 +2457,13 @@ dirty `~/dotfiles` checkout after an installer is
 **Conflicting Homebrew formula or cask.** S2-brew-bundle is `human` with "the
 installed tldr formula conflicts with tlrc (cli.Brewfile)" (a keg of the C
 client, which has no Homebrew formula; or, on macOS, for example
-"the installed wezterm@nightly cask conflicts with wezterm
+"the installed kitty@nightly cask conflicts with kitty
 (desktop.Brewfile)"), or `brew bundle` failed with "Cannot install tlrc
 because conflicting formulae are installed" or a cask conflict. Check with
 `ls "$(brew --prefix)/Cellar" "$(brew --prefix)/Caskroom"`, then uninstall the
 other package by the path setup-host printed, for example
 `/home/linuxbrew/.linuxbrew/bin/brew uninstall --formula tldr` (tealdeer the
-same way) or `/opt/homebrew/bin/brew uninstall --cask wezterm@nightly`, and run
+same way) or `/opt/homebrew/bin/brew uninstall --cask kitty@nightly`, and run
 `./dotfiles setup --host H --only S2-brew-bundle`; the Brewfile's package then
 takes its place. To keep the other package instead, link it
 (`brew link tldr`): a `tldr` the doctor finds satisfies the entry, so the

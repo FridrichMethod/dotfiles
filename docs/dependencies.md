@@ -155,7 +155,7 @@ project's own mplplots environment.
 | Tool | Hosts | When absent |
 | --- | --- | --- |
 | `kitty` | mac, lab-ubuntu | the dotfiles kitty.conf has no terminal to configure |
-| `wezterm` | mac, win | the dotfiles .wezterm.lua has no terminal to configure |
+| `wezterm` | win | the dotfiles .wezterm.lua has no terminal to configure |
 | `nerd-font` | mac, lab-ubuntu, win | prompt, eza and terminal icons render as boxes |
 | `windows-terminal` | win | the dotfiles Windows Terminal settings are unused |
 | `oh-my-posh` | win | the default PowerShell prompt replaces the tracked theme |
@@ -170,7 +170,7 @@ project's own mplplots environment.
 | `pre-commit` | all | pre-commit run --all-files cannot run |
 | `shfmt` | unix | manual shfmt runs miss the zsh dialect |
 | `shellcheck` | unix | manual shellcheck runs fail |
-| `stylua` | unix | manual Lua formatting of .wezterm.lua fails |
+| `stylua` | unix | manual formatting of Lua source files fails |
 
 ### Host tier
 

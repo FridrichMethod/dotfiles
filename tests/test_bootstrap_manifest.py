@@ -660,6 +660,15 @@ class RepositoryManifestTests(unittest.TestCase):
     def test_repository_manifests_docs_and_skills_are_valid(self):
         self.assertEqual(validate(ROOT / "config/bootstrap", ROOT), [])
 
+    def test_wezterm_setup_and_doctor_are_windows_only(self):
+        config, errors = ROOT / "config/bootstrap", []
+        tools, _ = read_tsv(config / "tools.tsv", "tools.tsv", TOOLS_COLUMNS, errors)
+        brew = read_brewfiles(config, errors)
+        self.assertEqual(errors, [])
+        self.assertEqual([(row["hosts"], row["doc"]) for row in tools if row["id"] == "wezterm"],
+                         [("win", "W1-winget")])
+        self.assertNotIn("wezterm", {name for name, _ in brew})
+
 
 class RejectionTests(unittest.TestCase):
     """Each (rule, case, mutation) breaks a fresh copy of the real files and expects its rule to fire."""
@@ -900,9 +909,9 @@ class RejectionTests(unittest.TestCase):
             ("brewfile-conflicts", "cask of another Brewfile",
              lambda: self.append("brew/ai.Brewfile", "# conflicts: cask kitty kitty@nightly\n")),
             ("brewfile-conflicts", "cask bundled",
-             lambda: self.append("brew/desktop.Brewfile", "# conflicts: cask kitty wezterm\n")),
+             lambda: self.append("brew/desktop.Brewfile", "# conflicts: cask kitty font-caskaydia-mono-nerd-font\n")),
             ("brewfile-conflicts", "cask named twice",
-             lambda: self.append("brew/desktop.Brewfile", "# conflicts: cask wezterm wezterm\n")),
+             lambda: self.append("brew/desktop.Brewfile", "# conflicts: cask kitty kitty\n")),
             ("apt", "version", lambda: self.append("apt/lab-ubuntu.txt", "zsh=5.9\n")),
             ("apt", "trailing comment", lambda: self.append("apt/wsl-ubuntu.txt", "jq # json\n")),
             ("apt", "overlap", lambda: self.append("apt/lab-ubuntu.txt", "tmux\n")),

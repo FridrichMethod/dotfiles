@@ -76,7 +76,7 @@ target	hosts	source	mode	shell
 .terminfo/t/tmux-256color	sherlock	home/dot_terminfo/t/tmux-256color	regular	-
 .tmux.conf	unix	home/dot_tmux.conf	regular	-
 .vimrc	unix	home/dot_vimrc	regular	-
-.wezterm.lua	all	home/dot_wezterm.lua	regular	-
+.wezterm.lua	win	home/dot_wezterm.lua	regular	-
 .wslconfig	win	home/dot_wslconfig	regular	-
 .xonshrc	unix	home/empty_dot_xonshrc	regular	-
 .xprofile	lab-ubuntu	home/dot_xprofile	regular	sh

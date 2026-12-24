@@ -354,6 +354,8 @@ class SourceContractTests(unittest.TestCase):
                 ".oh-my-zsh/oh-my-zsh.sh": b"synthetic external owner\n",
                 ".tmux/plugins/unmanaged/plugin": b"synthetic external plugin\n",
             }
+            if role != "win":
+                unmanaged[".wezterm.lua"] = b"-- local WezTerm settings\n"
             for name, content in unmanaged.items():
                 target = fixture.destination / name
                 target.parent.mkdir(parents=True, exist_ok=True)
