@@ -280,6 +280,15 @@ def guide_problems(claude_text, codex_text):
     if not any("Use local `gh`" in line and "For GitHub, never use MCP or app connectors" in line
                and "SU MCP Gateway" in line and "or ask to authorize them" in line for line in shared_codex):
         return ["global guides must require local gh for GitHub and exclude connector use and authorization prompts"]
+    if not any("Implementation requests authorize local commits" in line and "If asked only to commit, stop" in line
+               and "Push, open or merge PRs" in line and "remote state only as authorized" in line
+               for line in shared_codex):
+        return ["global guides must distinguish local commits from permission to publish"]
+    if not any("On `main` and every task branch, commit each independently reviewable change" in line
+               and "as soon as its checks pass" in line for line in shared_codex):
+        return ["global guides must require a commit after each verified change"]
+    if not any("Each writer commits incrementally in their own worktree" in line for line in shared_codex):
+        return ["global guides must require incremental commits from every writer"]
     return []
 
 
@@ -386,7 +395,7 @@ class PortablePolicyTests(unittest.TestCase):
     def test_codex_rules_are_prompt_only_portable_guardrails(self):
         self.assertEqual(codex_rules_problems(read_text(CODEX_RULES)), [])
 
-    def test_global_guides_differ_only_in_the_destructive_action_bullets(self):
+    def test_global_guides_share_policy_except_for_destructive_actions(self):
         self.assertEqual(guide_problems(read_text(CLAUDE_GUIDE), read_text(CODEX_GUIDE)), [])
 
     def test_global_sherlock_section_is_identical_and_version_free(self):
@@ -486,6 +495,17 @@ class PolicyMutationTests(unittest.TestCase):
                 for guide in (claude, codex)),
             "both guides drop the GitHub authorization safeguard": tuple(
                 guide.replace(" or ask to authorize them", "") for guide in (claude, codex)),
+            "implementation leaves changes uncommitted": tuple(
+                guide.replace("authorize local commits", "require commit approval") for guide in (claude, codex)),
+            "commit implies push": tuple(
+                guide.replace("remote state only as authorized", "remote state by default") for guide in (claude, codex)),
+            "commits deferred until the end": tuple(
+                guide.replace("as soon as its checks pass", "at the end of the task") for guide in (claude, codex)),
+            "main exempt from incremental commits": tuple(
+                guide.replace("On `main` and every task branch", "On task branches") for guide in (claude, codex)),
+            "workers hand off loose changes": tuple(
+                guide.replace("Each writer commits incrementally", "Each writer leaves edits")
+                for guide in (claude, codex)),
             "Claude bullet removed": ("\n".join(line for line in claude.split("\n")
                                                 if not line.startswith(CLAUDE_ONLY_BULLET)), codex),
             "Codex range unterminated": (claude, "\n".join(line for line in codex.split("\n")
