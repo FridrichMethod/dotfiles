@@ -280,6 +280,23 @@ def guide_problems(claude_text, codex_text):
     if not any("Use local `gh`" in line and "For GitHub, never use MCP or app connectors" in line
                and "SU MCP Gateway" in line and "or ask to authorize them" in line for line in shared_codex):
         return ["global guides must require local gh for GitHub and exclude connector use and authorization prompts"]
+    if not any("Implementation requests authorize local commits and merges of task branches" in line
+               and "unless the user or project rules say otherwise" in line and "If asked only to commit, stop" in line
+               and "Push, open or merge PRs" in line and "remote state only as authorized" in line
+               for line in shared_codex):
+        return ["global guides must distinguish local commits from permission to publish"]
+    if not any("On `main` and every task branch, commit each independently reviewable change" in line
+               and "as soon as its checks pass" in line for line in shared_codex):
+        return ["global guides must require a commit after each verified change"]
+    if not any("Each writer commits incrementally in their own worktree" in line
+               and "git status --short" in line and "report commit IDs" in line for line in shared_codex):
+        return ["global guides must require incremental commits from every writer"]
+    if not any("all task branches pass" in line and "one coordinator" in line
+               and "merges only this task's work into local `main`" in line for line in shared_codex):
+        return ["global guides must assign integration of verified task branches to one coordinator"]
+    if not any("fast-forward or merge commit" in line and "Do not squash, rebase, or cherry-pick" in line
+               and "git merge-base --is-ancestor <original-tip> <target>" in line for line in shared_codex):
+        return ["global guides must preserve and verify the original commits before cleanup"]
     return []
 
 
@@ -386,7 +403,7 @@ class PortablePolicyTests(unittest.TestCase):
     def test_codex_rules_are_prompt_only_portable_guardrails(self):
         self.assertEqual(codex_rules_problems(read_text(CODEX_RULES)), [])
 
-    def test_global_guides_differ_only_in_the_destructive_action_bullets(self):
+    def test_global_guides_share_policy_except_for_destructive_actions(self):
         self.assertEqual(guide_problems(read_text(CLAUDE_GUIDE), read_text(CODEX_GUIDE)), [])
 
     def test_global_sherlock_section_is_identical_and_version_free(self):
@@ -486,6 +503,30 @@ class PolicyMutationTests(unittest.TestCase):
                 for guide in (claude, codex)),
             "both guides drop the GitHub authorization safeguard": tuple(
                 guide.replace(" or ask to authorize them", "") for guide in (claude, codex)),
+            "implementation leaves changes uncommitted": tuple(
+                guide.replace("authorize local commits", "require commit approval") for guide in (claude, codex)),
+            "commit implies push": tuple(
+                guide.replace("remote state only as authorized", "remote state by default") for guide in (claude, codex)),
+            "commits deferred until the end": tuple(
+                guide.replace("as soon as its checks pass", "at the end of the task") for guide in (claude, codex)),
+            "main exempt from incremental commits": tuple(
+                guide.replace("On `main` and every task branch", "On task branches") for guide in (claude, codex)),
+            "workers hand off loose changes": tuple(
+                guide.replace("Each writer commits incrementally", "Each writer leaves edits")
+                for guide in (claude, codex)),
+            "commit-only request implies merge": tuple(
+                guide.replace("If asked only to commit, stop", "Merge by default") for guide in (claude, codex)),
+            "user limits ignored": tuple(
+                guide.replace(" unless the user or project rules say otherwise", "") for guide in (claude, codex)),
+            "handoff omits status": tuple(
+                guide.replace("git status --short", "git log") for guide in (claude, codex)),
+            "coordinator leaves branches unmerged": tuple(
+                guide.replace("merges only this task's work into local `main`", "stops after review")
+                for guide in (claude, codex)),
+            "squash permitted": tuple(
+                guide.replace("Do not squash", "Squash") for guide in (claude, codex)),
+            "matching files replace the ancestry check": tuple(
+                guide.replace("git merge-base --is-ancestor", "git diff") for guide in (claude, codex)),
             "Claude bullet removed": ("\n".join(line for line in claude.split("\n")
                                                 if not line.startswith(CLAUDE_ONLY_BULLET)), codex),
             "Codex range unterminated": (claude, "\n".join(line for line in codex.split("\n")

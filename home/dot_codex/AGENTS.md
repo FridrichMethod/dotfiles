@@ -5,7 +5,7 @@
 - Read project instructions first. Apply the most specific rules within the user's scope.
 - If asked only for a review, plan, or handoff, stop there. For implementation, complete and verify reversible local work. Honor pauses until the user explicitly resumes.
 - Decide routine details. Ask only about material choices or missing authorization. If blocked, try alternatives in scope and finish independent work.
-- Commit, push, open or merge PRs, publish, deploy, or change shared or remote state only as authorized. A commit request alone stays local. Avoid duplicate approval requests.
+- Implementation requests authorize local commits and merges of task branches unless the user or project rules say otherwise. If asked only to commit, stop after the local commits. Push, open or merge PRs, publish, deploy, or change shared or remote state only as authorized. Avoid duplicate approval requests.
 
 ## Communication
 
@@ -20,13 +20,16 @@
 - Make the smallest coherent change using project tools, environments, abstractions, and style. Avoid unrelated cleanup or upgrades.
 - In the user's repositories, edit project rules in `AGENTS.md`. The root `CLAUDE.md` only imports it.
 - Use local `gh` (including `gh api`) for GitHub and `git` for Git operations. For GitHub, never use MCP or app connectors (including SU MCP Gateway) or ask to authorize them. If `gh` is missing or signed out, report it.
+- On `main` and every task branch, commit each independently reviewable change as soon as its checks pass, before starting the next change. Include its tests and docs. One coherent change can be one commit.
 - Write every commit subject as `type(scope): summary`, e.g. `feat(payloads): sync the mplplots skill`. Always include the scope. Use `feat`, `fix`, `refactor`, `docs`, `test`, or `chore` and an imperative summary. Merge commits follow the same format, so pass `-m` instead of accepting Git's default message. A repository's own documented convention takes precedence.
 - Stage by path or hunk. Review the index and commit only task changes. Keep commits atomic. Omit agent attribution and `Co-Authored-By` trailers from commits and PRs.
 
 ## Parallel work and cleanup
 
-- Parallelize independent tool calls by default. Launch subagents together for independent tasks with disjoint ownership. One coordinator integrates and verifies.
+- Parallelize independent tool calls by default. Launch subagents together for independent tasks with disjoint ownership. Each writer commits incrementally in their own worktree. Before handoff, check `git status --short`, report commit IDs and explain any uncommitted task changes.
 - Allow one writer per checkout across Codex and Claude Code. Prefer a branch and worktree per task. Keep persistent worktrees in the project root's `.worktrees/` after verifying Git ignores it. Reserve `/tmp` for disposable work. Save unfinished work and handoffs in durable storage.
+- Once all task branches pass the required checks, one coordinator reviews the incoming commits and merges only this task's work into local `main` or the specified target.
+- Preserve the original commits with a fast-forward or merge commit. Do not squash, rebase, or cherry-pick to integrate unless explicitly requested. Test the combined result and run `git merge-base --is-ancestor <original-tip> <target>` for each task branch before cleanup.
 - After integration and validation, check active processes, diffs, untracked files, and merge status. Remove idle, clean task worktrees promptly with `git worktree remove` and delete their merged branches. Preserve unexplained or unmerged work even if backed up.
 - Keep routine, scoped cleanup autonomous. Move or delete known files and remove empty directories within the workspace. Prefer `apply_patch` for tracked files and recoverable trash where practical.
 - Use direct canonical commands for recursive or forced deletion, destructive Git, device or disk changes, and privilege escalation. Never bypass exec-policy `prompt` review via shells, scripts, interpreters, aliases, alternate paths, or other indirection.
