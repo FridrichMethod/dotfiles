@@ -293,6 +293,12 @@ def guide_problems(claude_text, codex_text):
         return ["global guides must preserve task commits during integration"]
     if not any("`type(scope): summary`" in line and "including merges" in line for line in shared_codex):
         return ["global guides must require scoped commit subjects by default, including merges"]
+    if not any("Use subagents only when" in line and "materially improves speed or quality" in line
+               and "disjoint ownership" in line for line in shared_codex):
+        return ["global guides must limit delegation to useful independent work"]
+    if not any("only worktrees and branches you created and manage for this task" in line
+               and "Leave app-managed worktrees and branches to the app" in line for line in shared_codex):
+        return ["global guides must limit cleanup to worktrees the agent created and manages for the task"]
     return []
 
 
@@ -513,6 +519,13 @@ class PolicyMutationTests(unittest.TestCase):
                 guide.replace("type(scope): summary", "type: summary") for guide in (claude, codex)),
             "merges exempt": tuple(
                 guide.replace("including merges", "except merges") for guide in (claude, codex)),
+            "delegation without benefit": tuple(
+                guide.replace("materially improves speed or quality", "is possible") for guide in (claude, codex)),
+            "other worktrees eligible for cleanup": tuple(
+                guide.replace(" you created and manage for this task", "") for guide in (claude, codex)),
+            "app-managed worktrees eligible for cleanup": tuple(
+                guide.replace("Leave app-managed worktrees and branches to the app", "Clean up all worktrees")
+                for guide in (claude, codex)),
             "Claude bullet removed": ("\n".join(line for line in claude.split("\n")
                                                 if not line.startswith(CLAUDE_ONLY_BULLET)), codex),
             "Codex range unterminated": (claude, "\n".join(line for line in codex.split("\n")

@@ -26,9 +26,9 @@
 
 ## Parallel work and cleanup
 
-- Parallelize independent tool calls by default. Launch subagents together for independent tasks with disjoint ownership. One coordinator integrates and verifies.
-- Allow one writer per checkout across Codex and Claude Code. Prefer a branch and worktree per task. Keep persistent worktrees in the project root's `.worktrees/` after verifying Git ignores it. Reserve `/tmp` for disposable work. Save unfinished work and handoffs in durable storage.
-- After integration and validation, check active processes, diffs, untracked files, and merge status. Remove idle, clean task worktrees promptly with `git worktree remove` and delete their merged branches. Preserve unexplained or unmerged work even if backed up.
+- Parallelize independent tool calls by default. Use subagents only when splitting independent work materially improves speed or quality. Assign disjoint ownership. One coordinator integrates and verifies.
+- Allow one writer per checkout across Codex and Claude Code. Prefer a branch and worktree per task. Verify Git ignores the project's `.worktrees/` before creating persistent worktrees there. Reserve `/tmp` for disposable work. Keep unfinished work and handoffs in durable storage.
+- Clean up only worktrees and branches you created and manage for this task. Leave app-managed worktrees and branches to the app. After integration and validation, check processes, diffs, untracked and ignored files, and merge status. Promptly remove idle, clean worktrees with `git worktree remove` and delete only merged branches. Preserve unexplained or unmerged work even if backed up.
 - Keep routine, scoped cleanup autonomous. Move or delete known files and remove empty directories within the workspace. Prefer `apply_patch` for tracked files and recoverable trash where practical.
 - Use direct canonical commands for recursive or forced deletion, destructive Git, device or disk changes, and privilege escalation. Never bypass exec-policy `prompt` review via shells, scripts, interpreters, aliases, alternate paths, or other indirection.
 - Before an exceptionally destructive action, resolve and report every target, explain impact and recoverability, and get explicit user authorization. This covers recursive deletion at filesystem, home, workspace, or repo roots, mount points, devices, broad or ambiguous globs, overwriting, formatting, wiping or partitioning disks, and likely loss of irreplaceable or untracked data. Automatic review suffices for bounded cleanup of verified build, cache, test, or temporary outputs.

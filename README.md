@@ -391,11 +391,13 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   Marlowe through sherlock-kit's `shk`; the shared Claude permissions allow it,
   and no Claude or Codex rule asks before `ssh` to any host, the cluster aliases
   included ([cluster access](docs/ai-config.md#cluster-access)).
-- &#x1F333; **Worktrees.** Both global guides place persistent agent worktrees in the
-  current project's `.worktrees/` directory; brief disposable work may use
-  `/tmp`. Keep unfinished work and handoffs in durable storage. After
-  integration and validation, release active users and remove completed
-  worktrees and their merged task branches. Git ignores `.worktrees/`.
+- &#x1F333; **Parallel work.** Run independent tools in parallel. Delegate
+  independent tasks when doing so materially improves speed or quality.
+  Use one writer per checkout and one coordinator for integration.
+  Keep persistent worktrees you manage in the project's ignored `.worktrees/`
+  directory. Reserve `/tmp` for disposable work and keep handoffs durable.
+  After verification, remove only idle, clean worktrees and merged branches
+  you created and manage for this task. Leave app-managed ones to the app.
   For OneDrive paths, read the [shared procedure](home/dot_config/onedrive-git.md)
   before running Git or environment commands. Use an independent local clone.
 - &#x1F4CA; **Status lines.** Claude's status-line command enables the

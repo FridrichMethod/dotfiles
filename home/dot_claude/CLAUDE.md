@@ -26,9 +26,9 @@
 
 ## Parallel work and cleanup
 
-- Parallelize independent tool calls by default. Launch subagents together for independent tasks with disjoint ownership. One coordinator integrates and verifies.
-- Allow one writer per checkout across Codex and Claude Code. Prefer a branch and worktree per task. Keep persistent worktrees in the project root's `.worktrees/` after verifying Git ignores it. Reserve `/tmp` for disposable work. Save unfinished work and handoffs in durable storage.
-- After integration and validation, check active processes, diffs, untracked files, and merge status. Remove idle, clean task worktrees promptly with `git worktree remove` and delete their merged branches. Preserve unexplained or unmerged work even if backed up.
+- Parallelize independent tool calls by default. Use subagents only when splitting independent work materially improves speed or quality. Assign disjoint ownership. One coordinator integrates and verifies.
+- Allow one writer per checkout across Codex and Claude Code. Prefer a branch and worktree per task. Verify Git ignores the project's `.worktrees/` before creating persistent worktrees there. Reserve `/tmp` for disposable work. Keep unfinished work and handoffs in durable storage.
+- Clean up only worktrees and branches you created and manage for this task. Leave app-managed worktrees and branches to the app. After integration and validation, check processes, diffs, untracked and ignored files, and merge status. Promptly remove idle, clean worktrees with `git worktree remove` and delete only merged branches. Preserve unexplained or unmerged work even if backed up.
 - Before destructive or difficult-to-reverse actions, explain the exact target and obtain explicit approval.
 
 ## Written artifacts

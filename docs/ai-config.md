@@ -243,8 +243,8 @@ and with `claude-md-and-agents-md` it also loads `~/.claude/AGENTS.md` next to
 the global `CLAUDE.md`. An installer that copies a plugin's rules, agents and
 commands into `~/.claude` itself, as everything-claude-code's own installer
 does, therefore injects unreviewed instructions that conflict with the global
-guide (pushing without authorization, an 80% coverage floor, agents started
-without being asked) and shadows slash commands such as `/code-review`. Use
+guide (pushing without authorization, an 80% coverage floor, unconditional
+delegation) and shadows slash commands such as `/code-review`. Use
 such a plugin through the plugin system, which loads no plugin-bundled rules;
 adopt a rule worth keeping into the global `CLAUDE.md` and Codex `AGENTS.md`
 after review.
