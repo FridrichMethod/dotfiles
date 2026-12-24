@@ -50,17 +50,9 @@
 - For ML, track tensor shapes, dtypes, devices, train/eval mode, masks, splits, leakage, baselines, ablations, metrics, and uncertainty.
 - State mathematical assumptions and quantifiers, check edge cases, and distinguish intuition from proof.
 
-## Stanford Sherlock
+## Stanford clusters
 
-- Use `shk` for jobs, status, transfers and login-node commands (`shk exec`). Share the user installation, updated with `dotfiles sync shk` on each Unix host. Honor an explicitly selected project environment. Never substitute raw SSH, a development checkout or another project's install.
-- Keep configuration and validators in the project. Use `--project-dir DIR` when needed. Verify the executable and `shk --version` before dispatch.
-- Read `shk rules workstation` (`shk rules cluster` on Sherlock), even after `shk install-skill`. Before work and after summaries or compaction, read `/etc/agents/AGENTS.md` and applicable files there (`storage.md`, `slurm.md`, `software.md`, `policy.md`). Numbered site rules take precedence.
-- Read locally on Sherlock. Elsewhere, verify the existing control master with `shk doctor`, then use `shk exec -- cat /etc/agents/AGENTS.md` and repeat for each topic. Never log in or authenticate for the user.
-- Limit login nodes to checks and small installs taking seconds. Use allocations for builds, heavy installs, sustained work, or GPUs (`sh_dev` or `srun --partition=dev` for quick work).
-- For jobs on either site, resolve `~/.local/bin/shk` on that cluster before submission and record its absolute target. Keep it available through retries. For manifests the skill also documents a `sha256sum` alternative.
-
-## Stanford Marlowe
-
-- Follow site docs. Marlowe has no `/etc/agents`. Read `shk --site marlowe rules workstation` or, on Marlowe, `shk --site marlowe rules cluster`.
-- Use only the user's existing `marlowe-plain` master and `shk --site marlowe ...` with `site = "marlowe"` and `account` in the project's site configuration. Never log in or authenticate for the user.
-- Dry runs, `--preflight`, and held jobs are free. Obtain user authorization for a stated cost ceiling before starting or releasing a billed job. Never treat preflight or test-only start times as wait estimates.
+- Use `~/.local/bin/shk` (`dotfiles sync shk`) or the explicitly selected project environment. Honor project configuration. Read the matching skill and `shk` rules for your site and location. Use only existing control masters. Never authenticate for the user or substitute raw SSH.
+- For Sherlock, follow `sherlock-kit`. Read `/etc/agents/AGENTS.md` and applicable topics before work and after summaries or compaction. Numbered site rules take precedence.
+- For Marlowe, use `sherlock-kit-marlowe` and `shk --site marlowe` (`marlowe-plain` remotely). Site documentation takes precedence. Preflight and test-only times do not predict waits.
+- On Marlowe, require campaign authorization and a user-approved cost ceiling covering all attempts before submitting runnable jobs, requesting allocations, or releasing holds. The user's CPU-only allowance in the skill counts as that ceiling only for eligible `preempt` jobs via `submit`. Get separate user approval for each GPU round.

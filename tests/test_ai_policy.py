@@ -93,7 +93,19 @@ CLEARED_HOOKS = ("SessionStart", "Stop", "SessionEnd")
 CLAUDE_ONLY_BULLET = "- Before destructive or difficult-to-reverse actions"
 CODEX_ONLY_FIRST = "- Keep routine, scoped cleanup autonomous"
 CODEX_ONLY_LAST = "- Before an exceptionally destructive action"
-SHERLOCK_HEADING = b"## Stanford Sherlock\n"
+CLUSTER_HEADING = b"## Stanford clusters\n"
+CLUSTER_RULES = (
+    b"dotfiles sync shk", b"~/.local/bin/shk", b"explicitly selected project environment",
+    b"Use only existing control masters", b"Never authenticate for the user or substitute raw SSH",
+    b"For Sherlock, follow `sherlock-kit`", b"/etc/agents/AGENTS.md", b"after summaries or compaction",
+    b"Numbered site rules take precedence",
+    b"For Marlowe, use `sherlock-kit-marlowe`", b"shk --site marlowe", b"marlowe-plain",
+    b"Site documentation takes precedence", b"require campaign authorization",
+    b"user-approved cost ceiling covering all attempts",
+    b"before submitting runnable jobs, requesting allocations, or releasing holds",
+    b"CPU-only allowance in the skill counts as that ceiling only for eligible `preempt` jobs via `submit`",
+    b"separate user approval for each GPU round",
+)
 
 # Routine workspace-local execution stays bounded by the active permission
 # profile and host-local rules, never by the portable prompt layer.
@@ -302,23 +314,22 @@ def guide_problems(claude_text, codex_text):
     return []
 
 
-def sherlock_problems(guides):
+def cluster_problems(guides):
     problems = []
     sections = []
     for name, content in guides.items():
-        if content.count(SHERLOCK_HEADING) != 1:
-            problems.append(f"{name}: expected one Stanford Sherlock section")
+        if content.count(CLUSTER_HEADING) != 1:
+            problems.append(f"{name}: expected one Stanford clusters section")
             continue
-        section = content.split(SHERLOCK_HEADING, 1)[1].split(b"\n## ", 1)[0]
-        if not section.strip():
-            problems.append(f"{name}: empty Stanford Sherlock section")
-        if b"dotfiles sync shk" not in section or b"~/.local/bin/shk" not in section:
-            problems.append(f"{name}: document the user installation and the cluster executable")
+        section = content.split(CLUSTER_HEADING, 1)[1].split(b"\n## ", 1)[0]
+        for phrase in CLUSTER_RULES:
+            if phrase not in section:
+                problems.append(f"{name}: missing cluster guidance: {phrase.decode()}")
         if re.search(rb"\bv?\d+\.\d+(?:\.\d+)?\b", section):
-            problems.append(f"{name}: global Sherlock policy must not pin a release")
+            problems.append(f"{name}: global cluster policy must not pin a release")
         sections.append(section)
     if len(sections) == len(guides) and len(set(sections)) != 1:
-        problems.append("global Stanford Sherlock sections differ")
+        problems.append("global Stanford cluster sections differ")
     return problems
 
 
@@ -408,9 +419,9 @@ class PortablePolicyTests(unittest.TestCase):
     def test_global_guides_share_policy_except_for_destructive_actions(self):
         self.assertEqual(guide_problems(read_text(CLAUDE_GUIDE), read_text(CODEX_GUIDE)), [])
 
-    def test_global_sherlock_section_is_identical_and_version_free(self):
+    def test_global_cluster_guidance_is_shared_and_version_free(self):
         guides = {"CLAUDE.md": CLAUDE_GUIDE.read_bytes(), "AGENTS.md": CODEX_GUIDE.read_bytes()}
-        self.assertEqual(sherlock_problems(guides), [])
+        self.assertEqual(cluster_problems(guides), [])
 
     def test_repository_claude_md_only_imports_agents_md(self):
         self.assertEqual(stub_problems(read_text(STUB), REPOSITORY_GUIDE.is_file()), [])
@@ -536,23 +547,23 @@ class PolicyMutationTests(unittest.TestCase):
             with self.subTest(mutation=name):
                 self.assert_rejected(guide_problems(claude_text, codex_text))
 
-    def test_sherlock_mutations(self):
+    def test_cluster_mutations(self):
         claude, codex = CLAUDE_GUIDE.read_bytes(), CODEX_GUIDE.read_bytes()
-        pinned = SHERLOCK_HEADING + b"- Use sherlock-kit v0.7.0.\n"
+        pinned = CLUSTER_HEADING + b"- Use sherlock-kit v0.7.0.\n"
         mutations = {
             # Both copies, so only the version check can reject it.
-            "release pinned": (claude.replace(SHERLOCK_HEADING, pinned), codex.replace(SHERLOCK_HEADING, pinned)),
-            "no shared Kit": tuple(guide.replace(b"dotfiles sync shk", b"pip install sherlock-kit")
+            "release pinned": tuple(guide.replace(CLUSTER_HEADING, pinned) for guide in (claude, codex)),
+            "sections differ": (claude, codex.replace(CLUSTER_HEADING, CLUSTER_HEADING + b"- Codex only.\n")),
+            "heading repeated": (claude, codex + b"\n" + CLUSTER_HEADING + b"- again\n"),
+            "section empty": tuple(guide.replace(CLUSTER_HEADING, CLUSTER_HEADING + b"\n## Next\n")
                                    for guide in (claude, codex)),
-            "no cluster path": tuple(guide.replace(b"~/.local/bin/shk", b".venv/bin/shk")
-                                     for guide in (claude, codex)),
-            "sections differ": (claude, codex.replace(SHERLOCK_HEADING, SHERLOCK_HEADING + b"- Codex only.\n")),
-            "heading repeated": (claude, codex + b"\n" + SHERLOCK_HEADING + b"- again\n"),
-            "section empty": (claude.replace(SHERLOCK_HEADING, SHERLOCK_HEADING + b"\n## Next\n"), codex),
         }
+        # Mutate both guides together so parity alone cannot catch a weakened rule.
+        for phrase in CLUSTER_RULES:
+            mutations[f"missing {phrase!r}"] = tuple(guide.replace(phrase, b"") for guide in (claude, codex))
         for name, (claude_bytes, codex_bytes) in mutations.items():
             with self.subTest(mutation=name):
-                self.assert_rejected(sherlock_problems({"CLAUDE.md": claude_bytes, "AGENTS.md": codex_bytes}))
+                self.assert_rejected(cluster_problems({"CLAUDE.md": claude_bytes, "AGENTS.md": codex_bytes}))
 
     def test_stub_mutations(self):
         stub = read_text(STUB)

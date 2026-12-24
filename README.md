@@ -387,10 +387,11 @@ The repository [AGENTS.md](AGENTS.md) contains project rules for every agent;
   1,000,000-token window up to the model's supported maximum and allows up to
   24 concurrent threads per session, including the root agent. Host-local
   profiles are preserved.
-- &#x1F512; **Cluster access.** The global guides send agents to Sherlock and
-  Marlowe through sherlock-kit's `shk`; the shared Claude permissions allow it,
-  and no Claude or Codex rule asks before `ssh` to any host, the cluster aliases
-  included ([cluster access](docs/ai-config.md#cluster-access)).
+- &#x1F512; **Cluster access.** Agents use `shk` and follow the
+  `sherlock-kit` or `sherlock-kit-marlowe` skill for site procedures.
+  Marlowe's CPU-only allowance applies only within an authorized campaign.
+  Each GPU round needs its own approval. See [cluster access](docs/ai-config.md#cluster-access)
+  for the billing and SSH rules.
 - &#x1F333; **Parallel work.** Run independent tools in parallel. Delegate
   independent tasks when doing so materially improves speed or quality.
   Use one writer per checkout and one coordinator for integration.

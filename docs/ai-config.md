@@ -279,10 +279,22 @@ permission to loosen live .claude settings. A person applies those changes.
 
 ### Cluster access
 
-Agents reach Sherlock and Marlowe through the [shared shk installation](payloads.md#sherlock-kit).
-Use `shk` for jobs, status and transfers, and `shk exec` for one command over
-the user's existing control master. The global guides retain explicit
-project environments and require the appropriate project configuration.
+Use the [shared shk installation](payloads.md#sherlock-kit) or the explicitly
+selected project environment. Keep configuration in the project. Follow
+`sherlock-kit` for Sherlock and `sherlock-kit-marlowe` for Marlowe, including
+the site's rules and submission checks. Use `shk` for jobs, status and
+transfers, and `shk exec` for login-node commands over an existing control
+master. Never authenticate for the user.
+
+Marlowe requires campaign authorization. From a workstation, keep CPU work
+local when it fits. For eligible CPU-only `preempt` jobs through
+`shk --site marlowe submit`, the user's
+[standing allowance](https://github.com/FridrichMethod/sherlock-kit/blob/main/docs/marlowe-policy.md#owner-choices)
+supplies the cost ceiling. Check both the limit per job or array element
+and the task total across all attempts. This allowance excludes `srun`,
+`salloc` and GPUs. Obtain explicit approval of a ceiling for other billed
+work and for each GPU round. Include planned retries in that ceiling.
+
 The permission arrays allow `Bash(shk *)`, `Bash(.venv/bin/shk *)` (also written
 `./.venv/bin/shk`) and `Bash(python -m sherlock_kit *)`; `uv run shk` and
 other paths match none. Like every shell allow rule, the shk rules are

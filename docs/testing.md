@@ -511,8 +511,9 @@ to every host, the cluster aliases included, stay allowed while sudo asks;
 prompt-only portable Codex rules without host paths or
 routine commands and with every guardrail; global `CLAUDE.md` and `AGENTS.md`
 that differ only in the destructive-action bullets and share one version-free
-Stanford Sherlock section; and the root `CLAUDE.md` stub. A mutation case per
-check proves it rejects its drift. With Codex on PATH it also asks
+Stanford cluster section, and the root `CLAUDE.md` stub. Mutation cases cover
+incremental commits, selective delegation, worktree ownership, both cluster
+skills and Marlowe billing authorization. With Codex on PATH it also asks
 `codex execpolicy check` for the expected decisions; otherwise those cases
 skip.
 
